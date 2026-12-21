@@ -426,3 +426,21 @@ async function boot() {
   } catch { desk = null; }
 }
 boot();
+
+/* ---------- Settings: desktop apps card ---------- */
+(() => {
+  const REL = 'https://github.com/thecreator715/GRASSANDRESINWALLET/releases/tag/latest';
+  const web = 'https://thecreator715.github.io/GRASSANDRESINWALLET/';
+  const old = vSettings;
+  vSettings = function (v) {
+    old(v);
+    const c = document.createElement('div'); c.className = 'glass card'; c.style.marginTop = '18px';
+    c.innerHTML = `<h3>Desktop apps</h3><p class="mute" style="margin-top:0">Standalone builds with every library and font inside, so they open offline and still connect to the XRP Ledger when you are online.</p>
+    <div class="row" style="gap:10px;flex-wrap:wrap"><span id="st-inst"></span>
+    <a class="btn sm" href="${REL}" target="_blank" rel="noopener">⬇ Mac app (.zip, Apple Silicon + Intel)</a>
+    <a class="btn sm" href="${REL}" target="_blank" rel="noopener">⬇ Windows app (.zip with .exe)</a>
+    <a class="btn ghost sm" href="${web}" target="_blank" rel="noopener">Open web version</a></div>
+    <p class="dim" style="font-size:12px;margin-bottom:0">Mac: unzip, right-click the app and choose Open the first time. Windows: unzip and run the .exe. The zips are built automatically on GitHub whenever the wallet changes.</p>`;
+    v.append(c); installButton($('#st-inst', c));
+  };
+})();
