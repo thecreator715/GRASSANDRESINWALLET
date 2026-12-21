@@ -245,7 +245,7 @@ async function loadPools() {
   const pairs = [['GRASS', 'XRP'], ['RESIN', 'XRP'], ['RLUSD', 'XRP'], ['GRASS', 'RESIN'], ['GRASS', 'RLUSD'], ['RESIN', 'RLUSD'], ['SWAMI', 'XRP'], ['BLOOM', 'XRP'], ['808', 'XRP'], ['GRASS', 'SWAMI'], ['GRASS', 'BLOOM'], ['GRASS', '808']];
   await Promise.all(pairs.map(async ([x, y]) => {
     const k = x + '/' + y; if (!needIssuer(x) || !needIssuer(y)) return S.pools[k] = undefined;
-    try { const amm = await ammInfo(A(x), A(y)); S.pools[k] = amm ? parsePool(amm, A(x), A(y)) : null; } catch { }
+    for (let t = 0; t < 3; t++) { try { const amm = await ammInfo(A(x), A(y)); S.pools[k] = amm ? parsePool(amm, A(x), A(y)) : null; S.poolErr = null; break; } catch (e) { S.poolErr = (e && (e.message || e.code)) || 'request failed'; if (t < 2) await new Promise(r => setTimeout(r, 900 * (t + 1))); } }
   }));
 }
 async function loadXrpUsd() {

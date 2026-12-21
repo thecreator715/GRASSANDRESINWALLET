@@ -115,7 +115,11 @@ function vPools(v) {
   const [x, y] = PP.pair.split('/'), pv = $('#pv');
   if (!needIssuer(x) || !needIssuer(y)) return pv.innerHTML = `<div class="note">Set the ${!needIssuer(x) ? x : y} issuer address in Settings (or add its trust line) to use this pool.</div><button class="btn" id="p-set">Open Settings</button>`, $('#p-set').onclick = () => go('settings');
   const p = poolFor(PP.pair);
-  if (p === undefined) return pv.innerHTML = netMode === 'none' ? '<div class="note bad">Connect to mainnet to load pools.</div>' : '<div class="glass card"><span class="spin"></span> Loading pool…</div>';
+  if (p === undefined) {
+    pv.innerHTML = netMode === 'none' ? '<div class="note bad">Connect to mainnet to load pools.</div>' : S.poolErr ? '<div class="note bad">Could not load this pool from the ledger (' + esc(String(S.poolErr).slice(0, 120)) + ').<div style="margin-top:8px"><button class="btn sm" id="pl-retry">Retry</button></div></div>' : '<div class="glass card"><span class="spin"></span> Loading pool…</div>';
+    const rb = $('#pl-retry', pv); if (rb) rb.onclick = async () => { S.poolErr = null; vPools(v); await loadPools(); vPools(v); };
+    return;
+  }
   if (p === null) return poolCreate(pv, x, y);
   const mine = lpBal(p), tot = Number(p.lp.value), sh = mine / tot, pxx = pxXRP(x), pxy = pxXRP(y), tvl = pxx != null && pxy != null ? p.r[x] * pxx + p.r[y] * pxy : null;
   pv.innerHTML = `<div class="grid g3"><div class="glass card"><h3>Pool reserves</h3><div class="mono" style="font-size:18px">${fmt(p.r[x], 2)} ${x}</div><div class="mono" style="font-size:18px">${fmt(p.r[y], 2)} ${y}</div></div>
