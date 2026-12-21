@@ -300,12 +300,12 @@ function vAsset(v) {
     <div class="chartbox" id="ac"><div class="skel" style="position:absolute;inset:20px 4px"></div></div>${rangeTabs(D.rg)}</div>
    <div class="glass card" style="margin-top:14px">${assetBtns(n)}</div>
    <div class="actions" style="margin-top:14px;display:none">${[['send', 'send', 'Send', 'p'], ['receive', 'receive', 'Receive', ''], ['pools', 'pools', 'Swap', 'r'], ['earn', 'earn', 'Earn', '']].map(([id, ic, l, c]) => `<button class="act ${c}" data-aa="${id}"><i>${svgI(ic)}</i>${l}</button>`).join('')}</div>
-   <div class="glass card"><h3>Your activity</h3>${hist.length ? activityRows(hist) : '<p class="dim" style="margin:0">No ' + esc(n) + ' activity yet.</p>'}</div></div>
+   <div class="glass card"><h3>Your activity</h3>${hist.length ? activityRows(hist) : '<p class="dim" style="margin:0">No ' + esc(n) + ' activity yet.</p>'}</div><div id="adv-l"></div></div>
    <div class="grid" style="gap:16px">
     <div class="glass card"><h3>Your balance</h3><div class="big ${n === 'RESIN' ? 'rt' : 'gt'}" style="font-size:34px">${fmt(r.amount, 4)} <span style="font-size:18px">${esc(n)}</span></div><div class="mute">${r.val != null ? dispV(px ? r.val * px : r.val) : '—'}</div></div>
     <div class="glass card"><h3>About ${esc(n)}</h3>${kv('Price', r.px != null ? (fmt(r.px, 6) + ' XRP' + (px ? ' · ' + usd(r.px * px) : '')) : '—')}${n !== 'XRP' ? tokenFacts(n) : ''}${n !== 'XRP' ? kv('Issuer', `<span class="mono" style="font-size:11px">${esc(cfg.issuers[n] || (S.lines.find(l => curName(l.currency) === n) || {}).account || '—')}</span>`) : ''}${pool ? kv('Pool liquidity', `${fmt(pool.r[n], 2)} ${esc(n)} + ${fmt(pool.r.XRP, 2)} XRP`) + kv('Pool fee', (pool.fee * 100).toFixed(2) + '%') + kv('Your pool share', mine > 0 ? (mine / Number(pool.lp.value) * 100).toFixed(3) + '%' : 'none') : (n !== 'XRP' ? kv('XRP pool', 'not found') : '')}${kv('Network', 'XRPL Mainnet')}</div>
-   </div></div>`;
-  $('#ab').onclick = () => go('assets');
+   <div id="adv-r"></div></div></div>`;
+  $('#ab').onclick = () => go('assets'); assetAdv(n, v);
   $$('[data-aa]', v).forEach(b => b.onclick = () => { const id = b.dataset.aa; if (id === 'send') S.sendPre = n; if (id === 'pools' || id === 'earn') { if (S.pools[n + '/XRP']) PP.pair = n + '/XRP'; PP.tab = id === 'earn' ? 'add' : 'swap'; } go(id === 'earn' ? 'pools' : id); });
   $$('.rng button', v).forEach(b => b.onclick = () => { D.rg = b.dataset.rg; vAsset(v); });
   const box = $('#ac'), rg = D.rg;
@@ -366,3 +366,54 @@ function alignHero() {
   if (want > 120 && Math.abs(want - h.getBoundingClientRect().height) > 1) h.style.setProperty('flex', `0 0 ${want}px`, 'important');
 }
 setInterval(alignHero, 300); addEventListener('resize', alignHero);
+
+/* ---------- ASSET DETAIL: advanced panels (pool, position, trust line, issuer, market depth) ---------- */
+const flagList = (f, defs) => defs.filter(([m]) => f & m).map(x => x[1]);
+async function assetAdv(n, v) {
+  const L = $('#adv-l', v), R = $('#adv-r', v); if (!L || !R) return;
+  const px = S.xrpUsd, pool = S.pools[n + '/XRP'], iss = n === 'XRP' ? null : (cfg.issuers[n] || (S.lines.find(l => curName(l.currency) === n) || {}).account || null);
+  const usdX = x => px ? usd(x * px) : fmt(x, 4) + ' XRP';
+  const go2 = tab => { if (pool) PP.pair = n + '/XRP'; PP.tab = tab; go('pools'); };
+  /* 1. liquidity pool + your position */
+  if (n !== 'XRP') {
+    if (pool) {
+      const pxn = pool.r.XRP / pool.r[n], tvl = pool.r.XRP * 2, lpS = Number(pool.lp.value), mine = lpBal(pool), sh = lpS > 0 ? mine / lpS : 0;
+      const dx = [10, 100, 1000, 10000].map(d => { const q = quoteSwap(pool.r.XRP, pool.r[n], d, pool.fee); return `<tr><td class="mono">${fmt(d, 0)} XRP</td><td class="mono">${fmt(q.out, 4)} ${esc(n)}</td><td class="mono" style="color:${q.impact > .02 ? 'var(--red)' : q.impact > .005 ? 'var(--resin)' : 'var(--grass)'}">${(q.impact * 100).toFixed(2)}%</td></tr>`; }).join('');
+      R.innerHTML = `<div class="glass card"><h3>Liquidity pool · ${esc(n)} / XRP</h3>
+       ${kv('Total value locked', usdX(tvl))}${kv(esc(n) + ' in pool', fmt(pool.r[n], 4))}${kv('XRP in pool', fmt(pool.r.XRP, 4))}${kv('Pool price', `1 ${esc(n)} = ${fmt(pxn, 6)} XRP`)}${kv('Inverse', `1 XRP = ${fmt(1 / pxn, 6)} ${esc(n)}`)}${kv('Trading fee', (pool.fee * 100).toFixed(3) + '%')}${kv('LP tokens issued', fmt(lpS, 6))}${kv('AMM account', `<span class="mono" style="font-size:11px">${esc(pool.acct)}</span>`)}<div id="amm-x"></div>
+       <div class="row" style="margin-top:12px"><button class="btn sm sp" id="ad-add">Add liquidity</button><button class="btn ghost sm sp" id="ad-rem" ${mine > 0 ? '' : 'disabled'}>Remove</button><button class="btn ghost sm sp" id="ad-swp">Swap</button></div></div>
+       <div class="glass card"><h3>Your pool position</h3>${mine > 0 ? kv('LP tokens held', fmt(mine, 6)) + kv('Share of pool', (sh * 100).toFixed(4) + '%') + kv('Your ' + esc(n), fmt(pool.r[n] * sh, 6)) + kv('Your XRP', fmt(pool.r.XRP * sh, 6)) + kv('Position value', usdX(tvl * sh)) : '<p class="dim" style="margin:0">You have no share of this pool yet. Add liquidity to earn a cut of every swap fee.</p>'}</div>`;
+      L.innerHTML = `<div class="glass card" style="margin-top:14px"><h3>Price impact · buying ${esc(n)} with XRP</h3><div class="tw"><table><tr><th>You pay</th><th>You get</th><th>Impact</th></tr>${dx}</table></div><p class="mute" style="font-size:12px;margin:8px 0 0">Estimated against the pool only, after the ${(pool.fee * 100).toFixed(2)}% fee. Larger trades move the price more.</p></div>`;
+      $('#ad-add', R).onclick = () => go2('add'); $('#ad-rem', R).onclick = () => go2('remove'); $('#ad-swp', R).onclick = () => go2('swap');
+      ammInfo(A(n), A('XRP')).then(a => { const box = $('#amm-x', R); if (!a || !box) return; const sl = a.auction_slot, votes = (a.vote_slots || []).length;
+        box.innerHTML = kv('Fee votes', votes + ' voter' + (votes === 1 ? '' : 's')) + (sl ? kv('Auction slot holder', `<span class="mono" style="font-size:11px">${esc(short(sl.account, 6))}</span>`) + kv('Discounted fee', ((sl.discounted_fee || 0) / 1000).toFixed(3) + '%') : kv('Auction slot', 'open')); }).catch(() => { });
+    } else R.innerHTML = `<div class="glass card"><h3>Liquidity pool</h3><p class="dim" style="margin:0 0 10px">No ${esc(n)} / XRP pool was found on the ledger.</p><button class="btn sm" id="ad-new">Create a pool</button></div>`, $('#ad-new', R) && ($('#ad-new', R).onclick = () => { PP.tab = 'add'; go('pools'); });
+  } else {
+    const rows = Object.entries(S.pools).filter(([, p]) => p).map(([k, p]) => { const t = p.r.XRP * 2; return `<tr><td><b>${esc(k)}</b></td><td class="mono">${usdX(t)}</td><td class="mono">${(p.fee * 100).toFixed(2)}%</td><td><button class="btn sm" data-pp="${esc(k)}">Open</button></td></tr>`; }).join('');
+    R.innerHTML = `<div class="glass card"><h3>XRP pools on the platform</h3>${rows ? `<div class="tw"><table><tr><th>Pair</th><th>Liquidity</th><th>Fee</th><th></th></tr>${rows}</table></div>` : '<p class="dim" style="margin:0">Pools are still loading.</p>'}</div>`;
+    $$('[data-pp]', R).forEach(b => b.onclick = () => { PP.pair = b.dataset.pp; PP.tab = 'add'; go('pools'); });
+    L.innerHTML = `<div class="glass card" style="margin-top:14px"><h3>Your XRP</h3>${kv('Total balance', fmt(S.xrp, 6) + ' XRP')}${kv('Reserved by the ledger', fmt(S.reserve.base + S.owner * S.reserve.inc, 2) + ' XRP')}${kv('Spendable', fmt(spendable(), 6) + ' XRP')}${kv('Objects owned', String(S.owner))}${kv('Base reserve', S.reserve.base + ' XRP')}${kv('Per object reserve', S.reserve.inc + ' XRP')}</div>`;
+    return;
+  }
+  /* 2. trust line */
+  const ln = S.lines.find(l => curName(l.currency) === n && (!iss || l.account === iss));
+  const tl = document.createElement('div'); tl.className = 'glass card'; tl.style.marginTop = '14px';
+  tl.innerHTML = `<h3>Your trust line</h3>${ln ? kv('Balance', fmt(Number(ln.balance), 6) + ' ' + esc(n)) + kv('Limit you set', fmt(Number(ln.limit), 2)) + kv('Limit from issuer', fmt(Number(ln.limit_peer || 0), 2)) + kv('Rippling', ln.no_ripple ? 'Off (no ripple)' : 'On') + kv('Frozen by issuer', ln.freeze_peer ? '<span style="color:var(--red)">Yes</span>' : 'No') + kv('Authorized', ln.peer_authorized ? 'Yes' : 'Not required') + kv('Reserve held', S.reserve.inc + ' XRP') : '<p class="dim" style="margin:0">You do not have a trust line for ' + esc(n) + ' yet, so you cannot hold it. Use Trustline above to add one.</p>'}`;
+  L.append(tl);
+  /* 3. issuer + order book, loaded live */
+  const ib = document.createElement('div'); ib.className = 'glass card'; ib.style.marginTop = '14px'; ib.innerHTML = `<h3>Issuer and market</h3><div class="skel" style="height:90px"></div>`; L.append(ib);
+  if (!iss) { ib.innerHTML = '<h3>Issuer and market</h3><p class="dim" style="margin:0">Issuer address not known yet.</p>'; return; }
+  const [ai, gb, ask, bid] = await Promise.allSettled([rpc('account_info', { account: iss, ledger_index: 'validated' }), rpc('gateway_balances', { account: iss, ledger_index: 'validated' }), rpc('book_offers', { taker_gets: assetObj(A(n)), taker_pays: { currency: 'XRP' }, limit: 1 }), rpc('book_offers', { taker_gets: { currency: 'XRP' }, taker_pays: assetObj(A(n)), limit: 1 })]);
+  if (!document.body.contains(ib)) return;
+  let h = '';
+  if (ai.status === 'fulfilled' && ai.value.account_data) {
+    const d = ai.value.account_data, fl = flagList(d.Flags || 0, [[0x400000, 'Global freeze on'], [0x200000, 'No freeze (permanent)'], [0x800000, 'Default ripple'], [0x40000, 'Requires authorization'], [0x20000, 'Requires destination tag'], [0x80000, 'Blocks XRP payments'], [0x1000000, 'Deposit auth']]);
+    const dom = d.Domain ? (() => { try { return hexToStr(d.Domain); } catch { return ''; } })() : '';
+    h += kv('Issuer', `<span class="mono" style="font-size:11px">${esc(iss)}</span>`) + kv('Website', dom ? esc(dom) : 'not set') + kv('Transfer fee', d.TransferRate ? ((d.TransferRate / 1e9 - 1) * 100).toFixed(3) + '%' : 'none') + kv('Tick size', d.TickSize != null ? String(d.TickSize) : 'default') + kv('Issuer XRP balance', fmt(Number(d.Balance) / 1e6, 2) + ' XRP') + kv('Issuer settings', fl.length ? fl.map(x => `<span class="chip ${/freeze on|Blocks/.test(x) ? 'a' : 'g'}" style="margin:0 0 3px 4px">${esc(x)}</span>`).join('') : 'standard');
+  }
+  if (gb.status === 'fulfilled') { const ob = gb.value.obligations || {}, k = Object.keys(ob).find(x => curName(x) === n); if (k) h += kv('Total issued', fmt(Number(ob[k]), 2) + ' ' + esc(n)); }
+  const best = (r, inv) => { const o = r.status === 'fulfilled' && (r.value.offers || [])[0]; if (!o) return null; const g = typeof o.TakerGets === 'string' ? Number(o.TakerGets) / 1e6 : Number(o.TakerGets.value), p = typeof o.TakerPays === 'string' ? Number(o.TakerPays) / 1e6 : Number(o.TakerPays.value); return inv ? g / p : p / g; };
+  const a = best(ask, false), b = best(bid, true);
+  h += kv('Order book ask', a ? fmt(a, 6) + ' XRP' : 'no offers') + kv('Order book bid', b ? fmt(b, 6) + ' XRP' : 'no offers');
+  ib.innerHTML = '<h3>Issuer and market</h3>' + h;
+}
