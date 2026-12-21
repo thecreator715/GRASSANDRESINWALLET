@@ -1,0 +1,166 @@
+'use strict';
+/* ---------- REDEEMABLE NFTs: on-chain art, mint studio, redeem desk, burn ---------- */
+const RN = { d: null, cols: null, busy: false };
+const RN_TH = { grass: { n: 'Grass', bg: '#062a18', g1: '#14e57c', g2: '#b8ff4a', fg: '%23bf4', bgu: '%23062' }, resin: { n: 'Resin', bg: '#2a1a04', g1: '#f7b731', g2: '#ffe29a', fg: '%23fd8', bgu: '%23210' }, bloom: { n: 'Bloom', bg: '#240a2e', g1: '#c06bff', g2: '#ff9be8', fg: '%23f9e', bgu: '%23204' }, ocean: { n: 'Ocean', bg: '#06202e', g1: '#19c6e6', g2: '#9be8ff', fg: '%239ef', bgu: '%23025' }, mono: { n: 'Mono', bg: '#101010', g1: '#cfcfcf', g2: '#ffffff', fg: '%23fff', bgu: '%23111' } };
+const rnDraft = () => ({ name: '', desc: '', count: 100, tok: 'BLOOM', amt: 1, royalty: 0, theme: 'grass', start: 1 });
+const rnTaxon = () => Math.floor(Date.now() / 1000) % 4294967000;
+const uriHex = s => hexAscii(s);
+function rnUri(th, sym, amt, n, N) {
+  const T = RN_TH[th] || RN_TH.grass, a = numStr(amt);
+  let u = `data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 9' fill='${T.fg}' text-anchor='middle'><rect width='9' height='9' fill='${T.bgu}'/><text x='4.5' y='5' font-size='3'>${a}</text><text x='4.5' y='8' font-size='.9'>${sym} #${n}/${N}</text></svg>`;
+  if (u.length > 256) u = u.replace(/<rect[^>]*\/>/, '');
+  if (u.length > 256) throw new Error('Symbol or amount too long for the on-chain picture');
+  return u;
+}
+function rnParse(uri) {
+  if (!uri || !uri.startsWith('data:image/svg+xml,')) return null;
+  const t = [...uri.matchAll(/>([^<>]+)<\/text>/g)].map(m => m[1]); if (t.length < 2) return null;
+  const m = t[1].match(/^(.+) #(\d+)\/(\d+)$/); if (!m) return null; const th = Object.keys(RN_TH).find(k => uri.includes("fill='" + RN_TH[k].fg + "'")) || 'grass';
+  return { amt: t[0], sym: m[1], n: +m[2], N: +m[3], th };
+}
+/* the gorgeous art: drawn from the data on the NFT, never stored as a file */
+function rnCard(o, w = 600) {
+  const T = RN_TH[o.th] || RN_TH.grass, h = Math.round(w * 4 / 3), c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'), s = w / 600;
+  const lg = (x0, y0, x1, y1, st) => { const g = x.createLinearGradient(x0, y0, x1, y1); st.forEach(([p, col]) => g.addColorStop(p, col)); return g; };
+  x.fillStyle = lg(0, 0, w, h, [[0, T.bg], [1, '#030806']]); x.fillRect(0, 0, w, h);
+  let g = x.createRadialGradient(w * .5, h * .38, 10, w * .5, h * .38, w * .75); g.addColorStop(0, T.g1 + '55'); g.addColorStop(1, 'transparent'); x.fillStyle = g; x.fillRect(0, 0, w, h);
+  x.strokeStyle = T.g1 + '14'; x.lineWidth = 1; for (let i = 0; i < w; i += 30 * s) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i, h); x.stroke(); } for (let i = 0; i < h; i += 30 * s) { x.beginPath(); x.moveTo(0, i); x.lineTo(w, i); x.stroke(); }
+  const rr = (X, Y, W, H, R) => { x.beginPath(); x.roundRect ? x.roundRect(X, Y, W, H, R) : x.rect(X, Y, W, H); };
+  x.lineWidth = 5 * s; x.strokeStyle = lg(0, 0, w, h, [[0, T.g2], [.5, T.g1], [1, T.g2]]); rr(18 * s, 18 * s, w - 36 * s, h - 36 * s, 34 * s); x.stroke();
+  x.lineWidth = 1.5 * s; x.strokeStyle = T.g2 + '66'; rr(34 * s, 34 * s, w - 68 * s, h - 68 * s, 24 * s); x.stroke();
+  x.textAlign = 'center'; x.fillStyle = T.g2; x.font = `600 ${17 * s}px Outfit,sans-serif`; try { x.letterSpacing = 6 * s + 'px'; } catch { } x.fillText('BONSAI · REDEEMABLE', w / 2, 82 * s); try { x.letterSpacing = '0px'; } catch { }
+  const cx = w / 2, cy = h * .4, R = 150 * s;
+  g = x.createRadialGradient(cx, cy, 10, cx, cy, R * 1.5); g.addColorStop(0, T.g1 + '88'); g.addColorStop(1, 'transparent'); x.fillStyle = g; x.beginPath(); x.arc(cx, cy, R * 1.5, 0, 7); x.fill();
+  x.fillStyle = lg(cx - R, cy - R, cx + R, cy + R, [[0, T.g2], [1, T.g1]]); x.beginPath(); x.arc(cx, cy, R, 0, 7); x.fill();
+  x.fillStyle = T.bg; x.beginPath(); x.arc(cx, cy, R - 14 * s, 0, 7); x.fill(); x.strokeStyle = T.g2 + '88'; x.lineWidth = 2 * s; for (let i = 0; i < 48; i++) { const a = i / 48 * 6.283; x.beginPath(); x.moveTo(cx + Math.cos(a) * (R - 26 * s), cy + Math.sin(a) * (R - 26 * s)); x.lineTo(cx + Math.cos(a) * (R - 34 * s), cy + Math.sin(a) * (R - 34 * s)); x.stroke(); }
+  const amt = String(o.amt), fs = (amt.length > 6 ? 62 : amt.length > 3 ? 84 : 112) * s; x.fillStyle = lg(cx, cy - fs, cx, cy + fs, [[0, '#fff'], [1, T.g2]]); x.font = `800 ${fs}px Outfit,sans-serif`; x.fillText(amt, cx, cy + fs * .22);
+  x.fillStyle = T.g2; x.font = `600 ${26 * s}px Outfit,sans-serif`; try { x.letterSpacing = 8 * s + 'px'; } catch { } x.fillText(o.sym.toUpperCase(), cx, cy + R * .62); try { x.letterSpacing = '0px'; } catch { }
+  x.fillStyle = '#ffffff'; x.font = `700 ${40 * s}px Outfit,sans-serif`; x.fillText(o.name || o.sym + ' Note', cx, h * .72);
+  x.fillStyle = T.g2 + 'cc'; x.font = `500 ${22 * s}px "JetBrains Mono",monospace`; x.fillText(`No. ${String(o.n).padStart(String(o.N).length, '0')} / ${o.N}`, cx, h * .78);
+  x.strokeStyle = lg(60 * s, 0, w - 60 * s, 0, [[0, 'transparent'], [.5, T.g2], [1, 'transparent']]); x.lineWidth = 2 * s; x.beginPath(); x.moveTo(60 * s, h * .83); x.lineTo(w - 60 * s, h * .83); x.stroke();
+  x.fillStyle = '#ffffffaa'; x.font = `400 ${18 * s}px Outfit,sans-serif`; x.fillText(`Carries ${amt} ${o.sym}. Send it, or redeem it for the tokens.`, cx, h * .88); x.fillStyle = '#ffffff66'; x.font = `400 ${14 * s}px "JetBrains Mono",monospace`; x.fillText(o.vault ? o.vault.slice(0, 10) + '…' + o.vault.slice(-6) : 'XRP LEDGER · MAINNET', cx, h * .935);
+  return c;
+}
+/* registry of collections lives on the vault wallet as memos */
+async function rnCols(vault, force) {
+  RN.cols = RN.cols || {}; if (!force && RN.cols[vault] && Date.now() - RN.cols[vault].at < 60000) return RN.cols[vault].l;
+  const tx = await rwTxs(vault, 400), l = {}; for (const t of tx) { if (t.Account === vault && t.TransactionType === 'AccountSet') { const c = rwMemoOf(t, 'grrn-col'); if (c && c.t != null) l[c.t] = c; } }
+  RN.cols[vault] = { at: Date.now(), l, tx }; return l;
+}
+const rnFee = '12';
+
+/* ================= MINT STUDIO ================= */
+function vMintNft(v) {
+  if (!RN.d) RN.d = rnDraft(); const d = RN.d, toks = ['XRP', ...TOK, ...tkRecs().map(r => r.sym)];
+  v.innerHTML = `<div class="grid g2"><div class="glass card"><h3>Mint redeemable NFTs</h3><p class="mute" style="margin-top:0">Each NFT carries a set amount of a token and its picture is drawn straight from data on the NFT itself, no image file or storage needed. Holders can send it, burn it, or redeem it for the tokens.</p>
+  <div class="row"><div class="f sp"><label>Collection name</label><input id="m-name" value="${esc(d.name)}" maxlength="30" placeholder="Bloom Notes"></div><div class="f sp"><label>How many (1 to 500)</label><input id="m-cnt" inputmode="numeric" value="${d.count}"></div></div>
+  <div class="row"><div class="f sp"><label>Token each NFT carries</label><select id="m-tok">${toks.map(t => `<option ${t === d.tok ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></div><div class="f sp"><label>Amount per NFT</label><input id="m-amt" inputmode="decimal" value="${d.amt}"></div></div>
+  <div class="row"><div class="f sp"><label>Resale royalty %</label><input id="m-roy" inputmode="decimal" value="${d.royalty}"></div><div class="f sp"><label>Start number</label><input id="m-start" inputmode="numeric" value="${d.start}"></div></div>
+  <div class="f"><label>Description (optional)</label><input id="m-desc" value="${esc(d.desc)}" maxlength="120"></div>
+  <div class="f"><label>Theme</label><div class="row" id="m-th">${Object.entries(RN_TH).map(([k, t]) => `<button class="btn ${k === d.theme ? '' : 'ghost'} sm" data-th="${k}" style="border-color:${t.g1}">${t.n}</button>`).join('')}</div></div><div id="m-sum"></div><button class="btn wide resin" id="m-go" style="margin-top:12px">Mint on mainnet</button></div>
+  <div class="glass card"><h3>Preview</h3><div id="m-pv" class="rnpv"></div><div class="row" style="margin-top:10px"><button class="btn ghost sm" id="m-dl">Download this PNG</button></div></div></div>
+  <div id="m-col" style="margin-top:18px"></div>`;
+  const bind = (id, k, f) => $('#' + id).oninput = e => { d[k] = f ? f(e.target.value) : e.target.value; upd(); };
+  bind('m-name', 'name'); bind('m-cnt', 'count', x => Math.max(1, Math.min(500, Math.round(Number(x) || 1)))); bind('m-amt', 'amt', x => Number(x) || 0); bind('m-roy', 'royalty', x => Math.max(0, Math.min(50, Number(x) || 0))); bind('m-start', 'start', x => Math.max(0, Math.round(Number(x) || 0))); bind('m-desc', 'desc');
+  $('#m-tok').onchange = e => { d.tok = e.target.value; upd(); }; $$('[data-th]', v).forEach(b => b.onclick = () => { d.theme = b.dataset.th; vMintNft(v); });
+  let pvN = 1; const upd = () => {
+    const need = d.count * d.amt, have = d.tok === 'XRP' ? spendable() : bal(tkQA(d.tok)), uri = rnUri(d.theme, d.tok, d.amt, d.start, d.start + d.count - 1);
+    $('#m-sum').innerHTML = `${kv('Total carried by the set', `<b>${fmt(need, 6)} ${esc(d.tok)}</b>`)}${kv('Your balance', `${fmt(have, 6)} ${have >= need ? '<span class="chip g">enough</span>' : '<span class="chip a">short ' + fmt(need - have, 6) + '</span>'}`)}${kv('Network fees', `about ${fmt(d.count * 0.000012, 4)} XRP + ${S.reserve.inc} XRP reserve per 32 NFTs`)}${kv('On-ledger URI', `${uri.length} of 256 bytes`)}${kv('Time', `about ${Math.ceil(d.count * 4 / 60)} min, keep this window open`)}<div class="note">The tokens stay in this wallet as the vault. Redemptions pay out of it, so do not spend them. The Backing meter below tracks it.</div>`;
+    const c = rnCard({ th: d.theme, sym: d.tok, amt: numStr(d.amt), n: d.start, N: d.start + d.count - 1, name: d.name || d.tok + ' Note', vault: S.addr }, 360); $('#m-pv').innerHTML = ''; $('#m-pv').append(c); c.style.cssText = 'width:100%;border-radius:18px'; pvN = c;
+  }; upd();
+  $('#m-dl').onclick = () => { const c = rnCard({ th: d.theme, sym: d.tok, amt: numStr(d.amt), n: d.start, N: d.start + d.count - 1, name: d.name || d.tok + ' Note', vault: S.addr }, 900), a = document.createElement('a'); a.href = c.toDataURL('image/png'); a.download = (d.name || d.tok) + '-' + d.start + '.png'; a.click(); };
+  $('#m-go').onclick = () => rnMint(d);
+  rnMinted($('#m-col'));
+}
+function rnMint(d) {
+  const bad = m => toast(m, 'bad'); if (!d.name.trim()) return bad('Give the collection a name'); if (!(d.amt > 0)) return bad('Enter the amount each NFT carries');
+  const need = d.count * d.amt, have = d.tok === 'XRP' ? spendable() : bal(tkQA(d.tok)); if (have < need) return bad(`You need ${fmt(need, 6)} ${d.tok} in this wallet to back the set`);
+  const xrpNeed = d.count * 0.00002 + S.reserve.inc * Math.ceil(d.count / 32); if (spendable() < xrpNeed + (d.tok === 'XRP' ? need : 0)) return bad('Not enough spendable XRP for fees and reserves (about ' + fmt(xrpNeed, 2) + ' XRP)');
+  const taxon = rnTaxon(), qa = tkQA(d.tok), N = d.start + d.count - 1;
+  openModal(`<h2>Review the mint</h2>${kv('Collection', esc(d.name))}${kv('NFTs', `${d.count} (#${d.start} to #${N})`)}${kv('Each carries', `<b>${fmt(d.amt, 6)} ${esc(d.tok)}</b>`)}${kv('Backed by', `${fmt(need, 6)} ${esc(d.tok)} held in ${short(S.addr, 6)}`)}${kv('Royalty', d.royalty + '%')}${kv('Flags', 'Burnable, transferable')}<div class="note bad" style="margin-top:10px">Live mainnet. ${d.count} separate transactions, about ${Math.ceil(d.count * 4 / 60)} minutes. Minting cannot be undone, but each NFT can be burned.</div><div class="row" style="margin-top:12px"><button class="btn ghost sp" id="mm-no">Cancel</button><button class="btn sp" id="mm-go">Mint ${d.count}</button></div>`);
+  $('#mm-no').onclick = closeModal;
+  $('#mm-go').onclick = async () => {
+    const reg = { v: 1, t: taxon, nm: d.name.trim(), k: d.tok, i: d.tok === 'XRP' ? '' : qa.issuer, h: qa.hex, a: d.amt, c: d.count, s: d.start, th: d.theme, at: Date.now() };
+    const run = async (i) => {
+      for (; i <= d.count; i++) {
+        const n = d.start + i - 1;
+        openModal(`<h2>Minting ${esc(d.name)}</h2><div class="bar" style="height:10px"><i style="width:${(i - 1) / d.count * 100}%"></i></div><p style="font-size:18px;margin:12px 0"><b>${i - 1}</b> of ${d.count} minted</p><p class="dim" style="font-size:12px">Signing locally. Keep this window open.</p>`);
+        try {
+          if (i === 0) { }
+          await signAndSubmit(S.wallet, { TransactionType: 'NFTokenMint', Account: S.addr, NFTokenTaxon: taxon, Flags: 9, TransferFee: Math.round(d.royalty * 1000), URI: uriHex(rnUri(d.theme, d.tok, d.amt, n, N)) }, () => { });
+        } catch (e) { openModal(`<h2 style="color:var(--red)">Paused at ${i - 1} of ${d.count}</h2><div class="note bad">${esc(e.message)}</div><div class="row" style="margin-top:12px"><button class="btn ghost sp" id="mm-x">Close</button><button class="btn sp" id="mm-r">Resume</button></div>`); $('#mm-x').onclick = () => { closeModal(); loadAll(); }; $('#mm-r').onclick = () => run(i); return; }
+      }
+      try { await loadAll(); } catch { } RN.cols = null; RN.d = null; N_RESET();
+      tkDone(`<h2 class="gt">✓ ${d.count} NFTs minted</h2><div class="note ok">${esc(d.name)} is on mainnet. Each carries ${fmt(d.amt, 6)} ${esc(d.tok)}.</div><p class="mute" style="font-size:13px">Find them in My NFTs. Anyone holding one can redeem it at the redeem desk while this wallet keeps the backing tokens.</p>`); $('#tk-ok').onclick = () => { closeModal(); go('mintnft'); };
+    };
+    openModal('<span class="spin"></span> Publishing the collection record…');
+    try { await signAndSubmit(S.wallet, { TransactionType: 'AccountSet', Account: S.addr, Memos: rwMemo('grrn-col', reg) }, () => { }); } catch (e) { return openModal(`<h2 style="color:var(--red)">Could not start</h2><div class="note bad">${esc(e.message)}</div><button class="btn ghost wide" id="mm-x">Close</button>`), $('#mm-x').onclick = closeModal; }
+    run(1);
+  };
+}
+const N_RESET = () => { try { if (typeof N !== 'undefined') N.list = null; } catch { } };
+
+/* ----- minted collections, backing meter and redeem desk ----- */
+async function rnMinted(el) {
+  el.innerHTML = '<div class="glass card"><span class="spin"></span> reading your collections…</div>';
+  try {
+    const cols = Object.values(await rnCols(S.addr, true)), tx = RN.cols[S.addr].tx;
+    const nfts = await rpc('account_nfts', { account: S.addr, limit: 400 }).then(r => r.account_nfts).catch(() => []);
+    const paid = tx.filter(t => t.Account === S.addr && rwMemoOf(t, 'grrn-pay')).map(t => rwMemoOf(t, 'grrn-pay'));
+    if (!cols.length) return el.innerHTML = '<div class="glass card"><h3>Minted collections</h3><p class="dim">Nothing minted yet. Your redeemable collections will show here with a backing meter and the redeem desk.</p></div>';
+    el.innerHTML = `<div class="glass card"><h3>Minted by you</h3>${cols.sort((a, b) => b.at - a.at).map(c => {
+      const mine = nfts.filter(n => n.Issuer === S.addr && n.NFTokenTaxon === c.t), out = Math.max(0, c.c - mine.length - paid.filter(p => p.t === c.t).length), redeemed = paid.filter(p => p.t === c.t).length, outstanding = c.c - redeemed, bk = c.k === 'XRP' ? spendable() : bal(tkQA(c.k)), need = outstanding * c.a;
+      return `<div class="rncol"><div class="rnth" data-c="${c.t}"></div><div class="sp"><b>${esc(c.nm)}</b> <span class="chip">${esc(c.th)}</span><div class="dim" style="font-size:12px">${c.c} minted · each carries ${fmt(c.a, 6)} ${esc(c.k)}</div>${kv('In your wallet', mine.length)}${kv('Held by others', out)}${kv('Redeemed', redeemed)}${kv('Backing', `${fmt(bk, 4)} / ${fmt(need, 4)} ${esc(c.k)} ${bk >= need ? '<span class="chip g">fully backed</span>' : '<span class="chip a">short</span>'}`)}<div class="row" style="margin-top:6px"><button class="btn ghost sm" data-dl="${c.t}">Download PNG of #${c.s}</button></div></div></div>`;
+    }).join('')}</div><div class="glass card" style="margin-top:16px"><h3>Redeem desk</h3><p class="mute" style="margin-top:0">When a holder redeems, the NFT is sent to this wallet and the tokens go back to them. Process waiting redemptions here, or turn on auto-process while this wallet is unlocked.</p><div class="row"><button class="btn sm" id="rd-go">Process waiting redemptions</button><label style="display:flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" id="rd-auto" style="width:auto" ${cfg.rnAuto ? 'checked' : ''}> Auto-process every minute</label></div><div id="rd-out" style="margin-top:10px" class="dim"></div></div>`;
+    cols.forEach(c => { const e = $(`[data-c="${c.t}"]`, el); if (e) { const cv = rnCard({ th: c.th, sym: c.k, amt: numStr(c.a), n: c.s, N: c.s + c.c - 1, name: c.nm, vault: S.addr }, 200); cv.style.cssText = 'width:150px;border-radius:12px'; e.append(cv); } });
+    $$('[data-dl]', el).forEach(b => b.onclick = () => { const c = cols.find(x => x.t === +b.dataset.dl), cv = rnCard({ th: c.th, sym: c.k, amt: numStr(c.a), n: c.s, N: c.s + c.c - 1, name: c.nm, vault: S.addr }, 900), a = document.createElement('a'); a.href = cv.toDataURL('image/png'); a.download = c.nm + '.png'; a.click(); });
+    $('#rd-go').onclick = () => rnProcess(true); $('#rd-auto').onchange = e => { cfg.rnAuto = e.target.checked; saveCfg(); };
+  } catch (e) { el.innerHTML = `<div class="note bad">${esc(e.message)}</div>`; }
+}
+async function rnProcess(manual) {
+  if (RN.busy || !S.wallet) return; RN.busy = true; const out = $('#rd-out'), say = m => { if (out) out.innerHTML = m; };
+  try {
+    say('<span class="spin"></span> looking for redemptions…'); const cols = await rnCols(S.addr, true), tx = RN.cols[S.addr].tx, done = new Set(tx.filter(t => t.Account === S.addr).map(t => rwMemoOf(t, 'grrn-pay')).filter(Boolean).map(p => p.c));
+    const reqs = tx.filter(t => t.TransactionType === 'Payment' && t.Destination === S.addr && rwMemoOf(t, 'grrn-redeem') && !done.has(t.hash));
+    let ok = 0, wait = 0; for (const t of reqs.reverse()) {
+      const q = rwMemoOf(t, 'grrn-redeem'); if (!q || !q.n || !q.o) continue; const holder = t.Account;
+      try {
+        const ent = await rpc('ledger_entry', { index: q.o, ledger_index: 'validated' }).catch(() => null); if (!ent || !ent.node || ent.node.NFTokenID !== q.n || ent.node.Owner !== holder || ent.node.Destination !== S.addr) { continue; }
+        const id = q.n, c = cols[rnTaxonOf(id)]; if (!c || id.slice(8, 48) !== [...xrpl.decodeAccountID(S.addr)].map(b => b.toString(16).padStart(2, '0')).join('').toUpperCase()) { continue; }
+        if (c.k !== 'XRP') { const ln = await rpc('account_lines', { account: holder, peer: c.i, limit: 50 }).catch(() => ({ lines: [] })); if (!ln.lines.find(l => l.currency === c.h)) { wait++; continue; } }
+        const amtObj = c.k === 'XRP' ? String(Math.round(c.a * 1e6)) : { currency: c.h, issuer: c.i, value: numStr(c.a) };
+        await signAndSubmit(S.wallet, { TransactionType: 'NFTokenAcceptOffer', Account: S.addr, NFTokenSellOffer: q.o }, () => { });
+        await signAndSubmit(S.wallet, { TransactionType: 'Payment', Account: S.addr, Destination: holder, Amount: amtObj, Memos: rwMemo('grrn-pay', { c: t.hash, t: c.t, n: id }) }, () => { });
+        await signAndSubmit(S.wallet, { TransactionType: 'NFTokenBurn', Account: S.addr, NFTokenID: id }, () => { }).catch(() => { }); ok++;
+      } catch (e) { wait++; }
+    }
+    say(reqs.length ? `Processed <b>${ok}</b> redemption(s)${wait ? `, ${wait} waiting (holder needs a trust line, or the offer is not valid yet)` : ''}.` : 'No redemptions waiting.'); if (ok) { RN.cols = null; loadAll(); }
+  } catch (e) { say(`<div class="note bad">${esc(e.message)}</div>`); }
+  RN.busy = false;
+}
+/* NFTokenID layout: flags(4) fee(4) issuer(40) scrambledTaxon(8) serial(8); taxon = scrambled ^ (384160001 * serial + 2459) mod 2^32 */
+function rnTaxonOf(id) { const sc = BigInt('0x' + id.slice(48, 56)), sr = BigInt('0x' + id.slice(56, 64)); return Number((sc ^ ((384160001n * sr + 2459n) & 0xFFFFFFFFn)) & 0xFFFFFFFFn); }
+setInterval(() => { if (cfg.rnAuto && S.wallet && S.route === 'mintnft') rnProcess(false); }, 60000);
+
+/* ================= redeem / burn from My NFTs ================= */
+(function () {
+  const od = window.nftDetail;
+  window.nftDetail = function (n) {
+    od(n); const uri = hexToStr(n.URI), p = rnParse(uri), row = $('#d-send') && $('#d-send').parentElement; if (!row) return;
+    const burn = document.createElement('button'); burn.className = 'btn ghost sp'; burn.textContent = 'Burn'; row.append(burn);
+    if (!((n.Flags & 1) || n.Issuer === S.addr)) { burn.disabled = true; burn.title = 'Not burnable'; }
+    burn.onclick = () => runTx('Burn NFT', [['NFT', esc(nftName(n))], ['Effect', p ? `<b>Destroyed for good. The ${esc(p.amt)} ${esc(p.sym)} it carries is NOT paid out.</b>` : 'Destroyed for good'], ['Reserve', 'Frees up reserve if it empties an NFT page']], { TransactionType: 'NFTokenBurn', Account: S.addr, NFTokenID: n.NFTokenID }, { go: 'Burn NFT', warn: 'Burning cannot be undone.', after: () => { N.list = null; return ''; } });
+    if (!p) return;
+    const imgBox = $('.nimg', $('#modal')); if (imgBox) { const cv = rnCard({ ...p, name: p.sym + ' Note', vault: n.Issuer }, 600); cv.style.cssText = 'width:100%;height:100%;object-fit:contain'; imgBox.style.maxHeight = '520px'; imgBox.innerHTML = ''; imgBox.append(cv); const dl = document.createElement('button'); dl.className = 'btn ghost sm'; dl.textContent = 'Download PNG'; dl.style.marginTop = '8px'; imgBox.parentElement.insertBefore(dl, imgBox.nextSibling); dl.onclick = () => { const c2 = rnCard({ ...p, name: p.sym + ' Note', vault: n.Issuer }, 1200), a = document.createElement('a'); a.href = c2.toDataURL('image/png'); a.download = `${p.sym}-${p.n}.png`; a.click(); }; }
+    rnCols(n.Issuer).then(cols => { const c = cols[n.NFTokenTaxon]; if (!c) return; const m = $('#modal'); if (!m || m.hidden) return; const b = document.createElement('button'); b.className = 'btn sp'; b.textContent = n.Issuer === S.addr ? 'Carries ' + fmt(c.a, 4) + ' ' + c.k : `Redeem for ${fmt(c.a, 4)} ${c.k}`; if (n.Issuer === S.addr) { b.disabled = true; } row.append(b); b.onclick = () => rnRedeem(n, c); }).catch(() => { });
+  };
+  const ov = window.vNfts;
+  window.vNfts = function (v) { ov(v); const b = document.createElement('div'); b.className = 'glass card'; b.style.marginBottom = '14px'; b.innerHTML = '<div class="row" style="justify-content:space-between"><div><b>Redeemable NFTs</b><div class="dim" style="font-size:12px">Mint up to 500, each carrying a token. Burn, send or redeem them.</div></div><button class="btn sm" id="rn-go">Mint redeemable NFTs</button></div>'; v.prepend(b); $('#rn-go', b).onclick = () => go('mintnft'); };
+})();
+function rnRedeem(n, c) {
+  const plan = [{ t: 'Offer the NFT to the vault wallet (free)', w: 'conn', tx: { TransactionType: 'NFTokenCreateOffer', Account: S.addr, NFTokenID: n.NFTokenID, Amount: '0', Destination: n.Issuer, Flags: 1 }, after: r => { const id = offerIdFromMeta(r.tx); if (!id) throw new Error('Offer was not created'); plan[1].tx.Memos = rwMemo('grrn-redeem', { n: n.NFTokenID, o: id }); } },
+  { t: 'Notify the vault (1 drop)', w: 'conn', tx: { TransactionType: 'Payment', Account: S.addr, Destination: n.Issuer, Amount: '1' } }];
+  const need = c.k !== 'XRP' && !S.lines.find(l => l.currency === c.h && l.account === c.i);
+  openModal(`<h2>Redeem this NFT</h2>${kv('You receive', `<b>${fmt(c.a, 6)} ${esc(c.k)}</b>`)}${kv('From vault', `<span class="mono" style="font-size:12px">${short(n.Issuer, 8)}</span>`)}${kv('Reserve', S.reserve.inc + ' XRP held until the vault accepts')}${need ? `<div class="note bad" style="margin-top:8px">You need a ${esc(c.k)} trust line first. Add it from Receive or Assets, then redeem.</div>` : ''}<p class="dim" style="font-size:12px">The NFT is burned when the vault pays out. The vault wallet must be unlocked to process it (auto-process or the redeem desk).</p><div class="row" style="margin-top:12px"><button class="btn ghost sp" id="rr-no">Cancel</button><button class="btn sp" id="rr-go" ${need ? 'disabled' : ''}>Redeem</button></div>`);
+  $('#rr-no').onclick = closeModal; $('#rr-go').onclick = () => tkExec('Redeeming', plan, 0, () => tkDone('<h2 class="gt">✓ Redemption sent</h2><div class="note ok">The vault will pay out as soon as it processes the request.</div>'));
+}

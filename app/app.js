@@ -2,6 +2,9 @@
 /* GRASS & RESIN wallet - app shell, gate, data sync, dashboard, send, receive, activity, backup, settings */
 const S = { wallet: null, addr: null, funded: false, xrp: 0, owner: 0, lines: [], tx: [], pools: {}, xrpUsd: null, usdSrc: '', reserve: { base: 1, inc: 0.2 }, route: 'dashboard', lastSync: 0, syncing: false, last: Date.now() };
 const ICON = {
+  mintnft: '<rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 15l3-3 2 2 3-4"/>',
+  create: '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
+  mytokens: '<circle cx="9" cy="9" r="5"/><circle cx="15" cy="15" r="5"/>',
   rewards: '<path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.3 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z"/>',
   admin: '<path d="M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
   bot: '<rect x="4" y="8" width="16" height="11" rx="3"/><path d="M12 4v4M9 13h.01M15 13h.01M9 16.5h6"/>',
@@ -16,7 +19,7 @@ const ICON = {
 };
 const ROUTES = [
   ['dashboard', 'Home', 'Portfolio, analytics and activity', 'WALLET'], ['assets', 'Assets', 'Your tokens and the live markets', 'WALLET'], ['send', 'Send', 'Send XRP, GRASS, RESIN or any token', 'WALLET'], ['receive', 'Receive', 'Your address, QR code and trust lines', 'WALLET'],
-  ['pools', 'Swap & Earn', 'Swap tokens and earn fees as a liquidity provider', 'TRADE'], ['collections', 'NFT Collections', 'Browse and buy collections from the XRP Ledger', 'TRADE'], ['nfts', 'My NFTs', 'Your NFTs with images, details, send and receive', 'TRADE'], ['airdrop', 'Airdropper', 'Send tokens to many wallets in one run', 'TRADE'],
+  ['pools', 'Swap & Earn', 'Swap tokens and earn fees as a liquidity provider', 'TRADE'], ['collections', 'NFT Collections', 'Browse and buy collections from the XRP Ledger', 'TRADE'], ['nfts', 'My NFTs', 'Your NFTs with images, details, send and receive', 'TRADE'], ['airdrop', 'Airdropper', 'Send tokens to many wallets in one run', 'TRADE'], ['mintnft', 'Mint NFTs', 'Mint up to 500 redeemable NFTs that each carry a token', 'TRADE'], ['create', 'Create Token', 'Launch your own token on the XRPL with pools', 'TRADE'], ['mytokens', 'My Tokens', 'Settings, PNL, portfolio and activity for tokens you created', 'TRADE'],
   ['wallet', 'Wallet', 'Your address, QR, balances, security and connected wallets', 'WALLET'], ['rewards', 'Rewards', 'Earn 25% a year on every platform token and collect it', 'WALLET'], ['portfolio', 'Portfolio', 'All connected wallets: charts, holdings and token details', 'WALLET'], ['bot', 'Trading Bot', 'Arbitrage and mean reversion across every AMM pair', 'TRADE'], ['about', 'About', 'The Grass Menagerie, the $GRASS token and how to start', 'WALLET'], ['whitepaper', '$GRASS Whitepaper', 'Reward-first token design, epochs, burns and disclosures', 'WALLET'], ['activity', 'Activity', 'Every transaction on this wallet', 'ACCOUNT'], ['backup', 'Backup & Keys', 'Seed phrase and seed QR code', 'ACCOUNT'], ['settings', 'Settings', 'Token issuers, contacts, security and network', 'ACCOUNT'], ['asset', 'Asset', '', null]
 , ['admin', 'Admin', 'Rewards wallet, platform tokens and claims', 'ADMIN']];
 const svgI = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICON[k]}</svg>`;
@@ -193,7 +196,7 @@ function go(r) {
   closeModal(); render(); window.scrollTo({ top: 0 });
 }
 function render() {
-  const v = $('#view'); const fn = { dashboard: vDash, assets: vAssets, asset: vAsset, send: vSend, receive: vReceive, nfts: vNfts, collections: vCollections, pools: vPools, airdrop: vAirdrop, portfolio: vPortfolio, bot: vBot, wallet: vWallet, rewards: vRewards, admin: vAdmin, about: vAbout, whitepaper: vWhitepaper, activity: vActivity, backup: vBackup, settings: vSettings }[S.route];
+  const v = $('#view'); const fn = { dashboard: vDash, assets: vAssets, asset: vAsset, send: vSend, receive: vReceive, nfts: vNfts, collections: vCollections, pools: vPools, airdrop: vAirdrop, portfolio: vPortfolio, bot: vBot, wallet: vWallet, rewards: vRewards, mintnft: vMintNft, create: vCreate, mytokens: vMyTokens, admin: vAdmin, about: vAbout, whitepaper: vWhitepaper, activity: vActivity, backup: vBackup, settings: vSettings }[S.route];
   renderBanner(); try { fn(v); } catch (e) { v.innerHTML = `<div class="note bad">Something went wrong drawing this page: ${esc(e.message)}</div>`; console.error(e); }
 }
 function renderBanner() {
@@ -292,7 +295,7 @@ const amtTxt = a => a ? `${fmt(a.value, 6)} ${esc(a.cur)}` : '—';
 function portfolio() {
   const rows = []; const add = (name, amount, px, extra = {}) => rows.push(Object.assign({ name, amount, px, val: px != null ? amount * px : null }, extra));
   add('XRP', S.xrp, 1);
-  for (const n of TOK) add(n, bal(A(n)), pxXRP(n));
+  for (const n of ['RLUSD', ...TOK.filter(t => t !== 'RLUSD')]) add(n, bal(A(n)), pxXRP(n));
   for (const l of S.lines) { const n = curName(l.currency); if (n === 'LP' || TOK.includes(n)) continue; if (Number(l.balance) > 0) add(n, Number(l.balance), n === 'RLUSD' ? pxXRP('RLUSD') : null, { other: true, issuer: l.account }); }
   const lps = [];
   for (const [k, p] of Object.entries(S.pools)) {

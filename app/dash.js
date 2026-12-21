@@ -184,7 +184,7 @@ const statHTML = n => { const s = Object.assign({}, (D.st || {})[n] || {}); if (
   return `<span>Vol <b>${abbr(s.vol)}</b></span><span>MCap <b>${abbr(s.mcap)}</b></span><span class="cx">Supply <b>${s.supply ? abbr(s.supply).replace('$', '') : '—'}</b></span><span class="cx">Pool <b>${n === 'XRP' ? '—' : abbr(tvl)}</b></span><span class="cx">${n === 'XRP' ? 'Network' : 'Issuer'} <b>${n === 'XRP' ? 'XRPL' : iss ? iss.slice(0, 5) + '…' + iss.slice(-4) : '—'}</b></span>`; };
 function coinCards(P) {
   const px = S.xrpUsd, grid = cfg.coinView !== 'list', tab = ['core', 'more', 'third'].includes(cfg.homeTab) ? cfg.homeTab : 'core';
-  const names = tab === 'more' ? XT : ['GRASS', 'RESIN', 'XRP', 'RLUSD'];
+  const names = tab === 'more' ? XT : ['XRP', 'RLUSD', 'GRASS', 'RESIN'];
   const third = P.rows.filter(r => r.other && Number(r.amount) > 0);
   const tb = (k, t) => `<button data-ht="${k}" class="${tab === k ? 'on' : ''}">${t}</button>`;
   const head = `<div class="cvh"><h3 class="cvt">Balances</h3><div class="seg" id="cv-tabs">${tb('core', 'Main')}${tb('more', 'Platform')}${tb('third', 'Third-party' + (third.length ? ' · ' + third.length : ''))}</div><input id="cv-q" class="inp cvq" placeholder="Search tokens" value="${esc(D.q || '')}"><div class="seg" id="cv-seg"><button data-cv="list" class="${grid ? '' : 'on'}" aria-label="List view">☰ List</button><button data-cv="grid" class="${grid ? 'on' : ''}" aria-label="Grid view">▦ Grid</button></div></div>`;

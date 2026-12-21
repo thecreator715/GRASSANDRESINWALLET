@@ -200,7 +200,7 @@ function vAdmin(v) {
   };
   $('#ad-pub').onclick = async () => {
     const ww = rwWallet(); if (!ww) return;
-    const nc = { v: 1, rate: Number($('#ad-rate').value) || 0, min: Number($('#ad-min').value) || 0, paused: $('#ad-pause').checked, tokens: toks };
+    const nc = { v: 1, rate: Number($('#ad-rate').value) || 0, min: Number($('#ad-min').value) || 0, paused: $('#ad-pause').checked, tokens: toks, ...(window.TC_READ ? { tc: window.TC_READ() } : (RW.cfg && RW.cfg.tc ? { tc: RW.cfg.tc } : {})) };
     const ad = $('#ad-addr').value.trim(); if (ad && xrpl.isValidClassicAddress(ad)) { cfg.rwAddr = ad; saveCfg(); }
     if (ww.address !== rwAddr()) return $('#ad-pst').innerHTML = '<div class="note bad">The address above must be the rewards wallet address.</div>';
     $('#ad-pst').innerHTML = '<span class="spin"></span> signing…';
