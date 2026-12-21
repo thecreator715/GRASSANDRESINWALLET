@@ -231,8 +231,8 @@ function vDash(v) {
     <div class="glass card holo" style="padding-bottom:10px"><i class="horizon"></i>
       <div class="hud"><span class="live"><i></i>MAINNET LIVE</span><span class="mono">${S.addr ? short(S.addr, 4) : ''}</span></div>
       <div class="hero2 herorow"><div class="hl"><div class="lbl">Portfolio balance</div><div class="bal gt" id="bal">${baseTxt}</div>
-      <div class="chg"><span id="chgp"></span><small id="chgs">${px ? 'XRP ' + usd(px) : ''}</small></div></div>${quickActions('dock')}</div>
-      <div class="chartbox" id="pc"><div class="skel" style="position:absolute;inset:20px 4px"></div></div>${rangeTabs(D.rg)}
+      <div class="chg"><span id="chgp"></span><small id="chgs">${px ? 'XRP ' + usd(px) : ''}</small></div></div></div>
+      <div class="chartbox" id="pc"><div class="skel" style="position:absolute;inset:20px 4px"></div></div>${quickActions('dock')}${rangeTabs(D.rg)}
     </div>
     ${coinCards(P)}
     ${others.rows.length || others.lps.length ? `<div class="glass card"><h3>Other holdings <button class="btn ghost sm" data-go="assets">See all</button></h3>${assetRows(others)}</div>` : `<div style="text-align:center;margin:-2px 0 6px"><button class="btn ghost sm" data-go="assets">All assets &amp; markets ›</button></div>`}
