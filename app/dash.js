@@ -339,3 +339,14 @@ function contactsCard() {
   const l = contacts();
   return `<div class="glass card"><h3>Contacts</h3>${l.length ? l.map((c, i) => `<div class="kv"><span>${esc(c.n)}<br><span class="mono dim" style="font-size:11px">${short(c.a, 8)}</span></span><span><button class="btn ghost sm" data-ctd="${i}">Remove</button></span></div>`).join('') : '<p class="dim" style="margin:0">Saved addresses show up as quick chips on the Send page.</p>'}</div>`;
 }
+
+/* desktop Home: the balance card's bottom edge meets the bottom of the Activity card */
+function alignHero() {
+  const f = document.querySelector('.dashfit'); if (!f) return;
+  const h = f.querySelector('.holo'), a = f.querySelector('.g12 > div:last-child > .card:nth-child(3)');
+  if (!h || !a) return;
+  if (!matchMedia('(min-width:1000px) and (min-height:600px)').matches) { h.style.removeProperty('flex-basis'); return; }
+  const want = Math.round(a.getBoundingClientRect().bottom - h.getBoundingClientRect().top);
+  if (want > 120 && Math.abs(want - h.getBoundingClientRect().height) > 1) h.style.setProperty('flex', `0 0 ${want}px`, 'important');
+}
+setInterval(alignHero, 300); addEventListener('resize', alignHero);
