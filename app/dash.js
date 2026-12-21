@@ -10,6 +10,9 @@ function ensureDefs() {
   <linearGradient id="tg-resin" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe9ae"/><stop offset=".5" stop-color="#f7b731"/><stop offset="1" stop-color="#d8890b"/></linearGradient>
   <linearGradient id="tg-rlusd" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#bfe0ff"/><stop offset=".55" stop-color="#4aa3ff"/><stop offset="1" stop-color="#2b5fe0"/></linearGradient>
   <linearGradient id="tg-xrp" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7fe9ff"/><stop offset="1" stop-color="#6f86ff"/></linearGradient>
+  <linearGradient id="tg-swami" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e9d5ff"/><stop offset="1" stop-color="#7c3aed"/></linearGradient>
+  <linearGradient id="tg-bloom" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd1e8"/><stop offset="1" stop-color="#ec4899"/></linearGradient>
+  <linearGradient id="tg-808" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd0a8"/><stop offset="1" stop-color="#ef4444"/></linearGradient>
   <linearGradient id="tg-other" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9b8cff"/><stop offset="1" stop-color="#19e6c1"/></linearGradient>
   <linearGradient id="tg-lp" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#14e57c"/><stop offset="1" stop-color="#f7b731"/></linearGradient></defs></svg>`;
   document.body.append(d);
@@ -17,7 +20,7 @@ function ensureDefs() {
 const TOKCOL = { XRP: '#7fb1ff', GRASS: '#14e57c', RESIN: '#f7b731', RLUSD: '#4aa3ff' };
 function tokIcon(n, sz = 44) {
   ensureDefs();
-  const k = n === 'GRASS' || n === 'RESIN' || n === 'XRP' || n === 'RLUSD' ? n : /^LP/.test(n) ? 'LP' : 'other';
+  const k = n === 'GRASS' || n === 'RESIN' || n === 'XRP' || n === 'RLUSD' || n === 'SWAMI' || n === 'BLOOM' || n === '808' ? n : /^LP/.test(n) ? 'LP' : 'other';
   let g = '';
   if (k === 'GRASS') g = `<g transform="translate(22 30) scale(.3)" fill="#04200f">${LEAF.map(([a, l, w]) => `<path transform="rotate(${a})" d="${leafPath(l, w)}"/>`).join('')}</g>`;
   else if (k === 'RESIN') g = `<path d="M22 8.5C22 8.5 31.5 19 31.5 26.2a9.5 9.5 0 01-19 0C12.5 19 22 8.5 22 8.5z" fill="#5c3500" opacity=".9"/><path d="M17.5 26a4.6 4.6 0 004.3 4.5" stroke="#ffe9ae" stroke-width="2" fill="none" stroke-linecap="round" opacity=".8"/>`;
