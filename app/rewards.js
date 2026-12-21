@@ -250,3 +250,39 @@ function vAdmin(v) {
   };
   drawClaims();
 }
+
+/* ===== Admin gate: password, then optional Face ID for this device ===== */
+const ADMIN_HASH = 'bf3e9a40aadf777ae843cc5327a5628615f20fee26287bbf795df752cbaca7e2';
+const admSha = async s => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map(b => b.toString(16).padStart(2, '0')).join('');
+const admB64 = u => btoa(String.fromCharCode(...new Uint8Array(u))), admUn = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const AM = { ok: false };
+(() => {
+  const inner = vAdmin;
+  vAdmin = function (v) {
+    if (AM.ok) { inner(v); const t = document.createElement('div'); t.className = 'glass card'; t.style.cssText = 'margin-top:18px;max-width:560px'; t.id = 'adm-bio'; t.innerHTML = admBioCard(); v.append(t); admBioWire(v); return; }
+    const faceId = store.get('gr_admbio');
+    v.innerHTML = `<div class="glass card" style="max-width:460px;margin:40px auto"><h3>Admin</h3><p class="mute" style="margin-top:0">Admin access only.</p>
+    ${faceId ? '<button class="btn sp" id="am-face" style="width:100%;margin-bottom:12px">Unlock with Face ID</button>' : ''}
+    <div class="f"><label>Admin password</label><input id="am-pw" type="password" autocomplete="off" spellcheck="false"></div><div id="am-er"></div>
+    <button class="btn ${faceId ? 'ghost ' : ''}sp" id="am-go" style="width:100%">Unlock</button></div>`;
+    const go = async () => { if (await admSha($('#am-pw').value) === ADMIN_HASH) { AM.ok = true; vAdmin(v); } else { $('#am-er').innerHTML = '<div class="note bad">Wrong password.</div>'; $('#am-pw').value = ''; } };
+    $('#am-go').onclick = go; $('#am-pw').onkeydown = e => { if (e.key === 'Enter') go(); };
+    if (faceId) $('#am-face').onclick = async () => {
+      try { await navigator.credentials.get({ publicKey: { challenge: crypto.getRandomValues(new Uint8Array(32)), allowCredentials: [{ id: admUn(faceId), type: 'public-key', transports: ['internal'] }], userVerification: 'required', timeout: 60000 } }); AM.ok = true; vAdmin(v); }
+      catch (e) { $('#am-er').innerHTML = '<div class="note bad">Face ID did not unlock: ' + esc(e.message || 'cancelled') + '. Use the password.</div>'; }
+    };
+  };
+})();
+const admBioCard = () => '<h3>Face ID for admin</h3>' + (store.get('gr_admbio') ? '<p class="mute" style="margin-top:0">Face ID is set up on this device.</p><button class="btn ghost sm" id="adm-boff">Turn off</button>' : '<p class="mute" style="margin-top:0">Unlock the admin page with Face ID or Touch ID on this device instead of typing the password.</p><button class="btn sm" id="adm-bon">Set up Face ID</button>') + '<button class="btn ghost sm" id="adm-lock" style="margin-left:8px">Lock admin</button><div id="adm-bst"></div>';
+function admBioWire(v) {
+  const c = $('#adm-bio'); if (!c) return;
+  $('#adm-lock').onclick = () => { AM.ok = false; vAdmin(v); };
+  if ($('#adm-boff')) $('#adm-boff').onclick = () => { store.del('gr_admbio'); c.innerHTML = admBioCard(); admBioWire(v); };
+  if ($('#adm-bon')) $('#adm-bon').onclick = async () => {
+    try {
+      if (!(window.PublicKeyCredential && navigator.credentials)) throw new Error('Face ID is not available in this view');
+      const cr = await navigator.credentials.create({ publicKey: { rp: { name: 'GRASS & RESIN Admin' }, user: { id: crypto.getRandomValues(new Uint8Array(16)), name: 'admin', displayName: 'GRASS & RESIN Admin' }, challenge: crypto.getRandomValues(new Uint8Array(32)), pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }], authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged' }, timeout: 60000 } });
+      store.set('gr_admbio', admB64(cr.rawId)); c.innerHTML = admBioCard(); admBioWire(v); $('#adm-bst').innerHTML = '<div class="note ok">Face ID is on for admin.</div>';
+    } catch (e) { $('#adm-bst').innerHTML = '<div class="note bad">' + esc(e.message || 'Cancelled') + '</div>'; }
+  };
+}
