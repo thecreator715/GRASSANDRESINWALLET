@@ -39,6 +39,7 @@ function dockIcon() {
 }
 
 /* ---------- ui helpers ---------- */
+async function enableNet(quiet) { try { await desk.permissions.request(['full-access']); S.permNeeded = false; await detectNet(true); loadAll(); } catch (e) { if (!quiet) toast('Access not granted: ' + e.message, 'bad'); } }
 function toast(msg, kind = '') { const t = document.createElement('div'); t.className = 'toast ' + kind; t.textContent = msg; $('#toasts').append(t); setTimeout(() => t.remove(), 4500); }
 function openModal(html) { const m = $('#modal'); m.innerHTML = `<div class="mbox">${html}</div>`; m.hidden = false; }
 function closeModal() { $('#modal').hidden = true; $('#modal').innerHTML = ''; }
@@ -196,7 +197,7 @@ function renderBanner() {
   if (S.permNeeded) h = `<div class="note"><b>One step to go live:</b> allow this app to reach the XRP Ledger.<div class="row" style="margin-top:10px"><button class="btn sm" id="perm">Enable mainnet connection</button></div></div>`;
   else if (S.netChecked && S.addr && !S.funded && netMode !== 'none') h += `<div class="note ok">This address isn’t activated yet. Send at least ${S.reserve.base} XRP to <span class="mono">${S.addr}</span> to activate it on mainnet.</div>`;
   b.innerHTML = h;
-  if ($('#perm')) $('#perm').onclick = async () => { try { await desk.permissions.request(['full-access']); S.permNeeded = false; await detectNet(true); loadAll(); } catch (e) { toast('Access not granted: ' + e.message, 'bad'); } };
+  if ($('#perm')) $('#perm').onclick = () => enableNet(false);
   if ($('#inst')) installButton($('#inst'));
 }
 async function installButton(host) {
@@ -245,7 +246,7 @@ async function loadAll() {
   if (S.syncing || !S.addr) return; S.syncing = true; $('#netlbl').textContent = 'Syncing…';
   try {
     if (!netMode || netMode === 'none') {
-      if (desk) { const st = await desk.permissions.state('full-access').catch(() => 'unavailable'); S.permNeeded = st === 'prompt'; }
+      if (desk) { const st = await desk.permissions.state('full-access').catch(() => 'unavailable'); S.permNeeded = st === 'prompt'; if (S.permNeeded && !S.autoAsked) { S.autoAsked = true; setTimeout(() => enableNet(true), 600); } }
       await detectNet(true);
     }
     S.netChecked = true;
