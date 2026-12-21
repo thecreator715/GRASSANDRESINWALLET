@@ -44,6 +44,7 @@ function openModal(html) { const m = $('#modal'); m.innerHTML = `<div class="mbo
 function closeModal() { $('#modal').hidden = true; $('#modal').innerHTML = ''; }
 const kv = (a, b) => `<div class="kv"><span>${esc(a)}</span><span>${b}</span></div>`;
 async function copy(text, label = 'Copied') { try { await navigator.clipboard.writeText(text); toast(label, 'ok'); } catch { toast('Copy blocked here: select the text and copy it manually', 'bad'); } }
+const XT = ['SWAMI', 'BLOOM', '808'], TOK = ['GRASS', 'RESIN', 'RLUSD', ...XT], XT_ISS = { SWAMI: 'rwcxBs3Y9k7f8vrHYQ87epZL3Ye3u2k4Dd', BLOOM: 'rL4DGXPt3VEr5upPh5Kuzze9vAoywmQDUX', '808': 'rL4DGXPt3VEr5upPh5Kuzze9vAoywmQDUX' };
 const A = n => n === 'XRP' ? { cur: 'XRP', hex: 'XRP', issuer: null } : { cur: n, hex: curHex(n), issuer: cfg.issuers[n] || null };
 const needIssuer = n => n === 'XRP' || !!cfg.issuers[n];
 function bal(a) {
@@ -223,7 +224,7 @@ function parsePool(amm, a, b) {
 }
 const lpBal = p => p ? S.lines.filter(l => l.account === p.acct).reduce((s, l) => s + Number(l.balance), 0) : 0;
 async function loadPools() {
-  const pairs = [['GRASS', 'XRP'], ['RESIN', 'XRP'], ['RLUSD', 'XRP'], ['GRASS', 'RESIN'], ['GRASS', 'RLUSD'], ['RESIN', 'RLUSD']];
+  const pairs = [['GRASS', 'XRP'], ['RESIN', 'XRP'], ['RLUSD', 'XRP'], ['GRASS', 'RESIN'], ['GRASS', 'RLUSD'], ['RESIN', 'RLUSD'], ['SWAMI', 'XRP'], ['BLOOM', 'XRP'], ['808', 'XRP'], ['GRASS', 'SWAMI'], ['GRASS', 'BLOOM'], ['GRASS', '808']];
   await Promise.all(pairs.map(async ([x, y]) => {
     const k = x + '/' + y; if (!needIssuer(x) || !needIssuer(y)) return S.pools[k] = undefined;
     try { const amm = await ammInfo(A(x), A(y)); S.pools[k] = amm ? parsePool(amm, A(x), A(y)) : null; } catch { }
@@ -283,8 +284,8 @@ const amtTxt = a => a ? `${fmt(a.value, 6)} ${esc(a.cur)}` : '—';
 function portfolio() {
   const rows = []; const add = (name, amount, px, extra = {}) => rows.push(Object.assign({ name, amount, px, val: px != null ? amount * px : null }, extra));
   add('XRP', S.xrp, 1);
-  for (const n of ['GRASS', 'RESIN', 'RLUSD']) add(n, bal(A(n)), pxXRP(n));
-  for (const l of S.lines) { const n = curName(l.currency); if (n === 'LP' || n === 'GRASS' || n === 'RESIN' || n === 'RLUSD') continue; if (Number(l.balance) > 0) add(n, Number(l.balance), n === 'RLUSD' ? pxXRP('RLUSD') : null, { other: true, issuer: l.account }); }
+  for (const n of TOK) add(n, bal(A(n)), pxXRP(n));
+  for (const l of S.lines) { const n = curName(l.currency); if (n === 'LP' || TOK.includes(n)) continue; if (Number(l.balance) > 0) add(n, Number(l.balance), n === 'RLUSD' ? pxXRP('RLUSD') : null, { other: true, issuer: l.account }); }
   const lps = [];
   for (const [k, p] of Object.entries(S.pools)) {
     if (!p) continue; const mine = lpBal(p); if (mine <= 0) continue; const sh = mine / Number(p.lp.value);
@@ -309,8 +310,8 @@ function vActivity(v) {
 /* ---------- send ---------- */
 function sendAssets() {
   const l = [{ name: 'XRP', a: A('XRP') }];
-  for (const n of ['GRASS', 'RESIN', 'RLUSD']) if (needIssuer(n)) l.push({ name: n, a: A(n) });
-  for (const x of S.lines) { const n = curName(x.currency); if (n === 'LP' || n === 'GRASS' || n === 'RESIN' || n === 'RLUSD') continue; if (Number(x.balance) > 0) l.push({ name: n, a: { cur: n, hex: x.currency, issuer: x.account }, other: true }); }
+  for (const n of TOK) if (needIssuer(n)) l.push({ name: n, a: A(n) });
+  for (const x of S.lines) { const n = curName(x.currency); if (n === 'LP' || TOK.includes(n)) continue; if (Number(x.balance) > 0) l.push({ name: n, a: { cur: n, hex: x.currency, issuer: x.account }, other: true }); }
   return l;
 }
 function vSend(v) {
@@ -354,11 +355,11 @@ function vSend(v) {
 }
 
 /* ---------- receive ---------- */
-const RLUSD_ISS = 'rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De'; cfg.issuers.RLUSD = cfg.issuers.RLUSD || RLUSD_ISS; const MAIN_ISS = 'rwcxBs3Y9k7f8vrHYQ87epZL3Ye3u2k4Dd'; cfg.issuers.GRASS = cfg.issuers.GRASS || MAIN_ISS; cfg.issuers.RESIN = cfg.issuers.RESIN || MAIN_ISS;
+const RLUSD_ISS = 'rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De'; cfg.issuers.RLUSD = cfg.issuers.RLUSD || RLUSD_ISS; const MAIN_ISS = 'rwcxBs3Y9k7f8vrHYQ87epZL3Ye3u2k4Dd'; cfg.issuers.GRASS = cfg.issuers.GRASS || MAIN_ISS; cfg.issuers.RESIN = cfg.issuers.RESIN || MAIN_ISS; for (const k of XT) cfg.issuers[k] = cfg.issuers[k] || XT_ISS[k];
 function tlRows() {
   const act = S.lines.filter(l => curName(l.currency) !== 'LP');
   const have = new Set(act.map(l => curName(l.currency) + '|' + l.account));
-  const presets = ['GRASS', 'RESIN', 'RLUSD'].map(n => ({ n, iss: n === 'RLUSD' ? RLUSD_ISS : cfg.issuers[n] })).filter(p => !p.iss || !have.has(p.n + '|' + p.iss));
+  const presets = TOK.map(n => ({ n, iss: n === 'RLUSD' ? RLUSD_ISS : cfg.issuers[n] })).filter(p => !p.iss || !have.has(p.n + '|' + p.iss));
   const cur = act.map((l, i) => { const n = curName(l.currency), bl = Number(l.balance); return `<div class="it">${tokIcon(n)}<div class="sp"><b>${esc(n)}</b><div class="dim mono" style="font-size:11px">${short(l.account, 8)} · balance ${fmt(bl, 4)} · limit ${fmt(Number(l.limit), 0)}</div></div><button class="btn ghost sm" data-rm="${i}" ${bl !== 0 ? 'disabled title="Balance must be 0 to remove"' : ''}>Remove</button></div>`; }).join('');
   const add = presets.map(p => `<div class="it">${tokIcon(p.n)}<div class="sp"><b>${p.n}</b><div class="dim" style="font-size:12px">${p.iss ? 'No trust line yet' : 'Issuer not set yet'}</div></div>${p.iss ? `<button class="btn sm" data-tl="${p.n}" data-iss="${p.iss}">Add trust line</button>` : '<button class="btn ghost sm" data-go="settings">Set issuer</button>'}</div>`).join('');
   return { act, html: (cur ? `<div class="list">${cur}</div>` : '<p class="dim">No trust lines yet.</p>') + (add ? `<h4 style="margin:18px 0 8px">Add</h4><div class="list">${add}</div>` : '') + `<h4 style="margin:18px 0 8px">Custom token</h4><div class="f"><label>Currency code</label><input id="tl-c" placeholder="e.g. USD or RLUSD" autocapitalize="off" spellcheck="false"></div><div class="f"><label>Issuer address</label><input id="tl-i" class="mono" placeholder="r…" spellcheck="false"></div><div id="tl-err"></div><button class="btn wide" id="tl-add">Add custom trust line</button>` };

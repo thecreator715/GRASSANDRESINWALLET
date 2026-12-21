@@ -1,5 +1,5 @@
 /* ---------- NFT COLLECTIONS / MARKETPLACE ---------- */
-const COL = { sel: null, item: null, items: {}, offers: {}, loading: {}, lim: 36, filter: 'all', sort: 'serial', q: '' };
+const COL = { sel: null, item: null, items: {}, offers: {}, loading: {}, lim: 24, filter: 'all', sort: 'serial', q: '' };
 const COL_DEFAULT = [{ name: 'Lyrian Labs ALIENZ', issuer: 'rBUeXPAQd7PTwXpiGzPXH4Rvatx4Y3vfCZ', slug: 'd3d22-lyrian-labs-alienz', fee: 5 }];
 const colList = () => { cfg.collections = Array.isArray(cfg.collections) ? cfg.collections : []; return COL_DEFAULT.concat(cfg.collections.filter(c => !COL_DEFAULT.some(d => d.issuer === c.issuer))); };
 const colHexBytes = h => Uint8Array.from(h.match(/../g).map(x => parseInt(x, 16)));
@@ -18,7 +18,7 @@ async function colLoad(c) {
 }
 async function colOffers(c, list) {
   const q = list.slice(), worker = async () => { while (q.length) { const n = q.shift(); if (COL.offers[n.nft_id]) continue; try { const r = await rpc('nft_sell_offers', { nft_id: n.nft_id, ledger_index: 'validated' }); COL.offers[n.nft_id] = r.offers || []; } catch { COL.offers[n.nft_id] = []; } if (COL.sel === c.issuer && !COL.item) colPaint(); } };
-  await Promise.all(Array.from({ length: 6 }, worker)); if (S.route === 'collections' && !COL.item) colPaint();
+  await Promise.all(Array.from({ length: 3 }, worker)); if (S.route === 'collections' && !COL.item) colPaint();
 }
 const bestOffer = id => { const o = (COL.offers[id] || []).map(x => ({ x, p: offerPrice(x) })).filter(a => a.p.xrp != null).sort((a, b) => a.p.xrp - b.p.xrp)[0]; return o; };
 function colStats(c) {
@@ -34,7 +34,7 @@ function vCollections(v) {
      <div class="colgrid">${list.map(c => { const s = colStats(c); return `<div class="glass card colc" data-c="${c.issuer}"><div class="colimg" data-cimg="${c.issuer}"></div><b>${esc(c.name)}</b><small class="mono dim">${short(c.issuer, 6)}</small><div class="colkv"><span>Items<b>${s.n || '—'}</b></span><span>Owners<b>${s.holders || '—'}</b></span><span>Floor<b>${s.floor != null ? fmt(s.floor, 2) + ' XRP' : '—'}</b></span></div></div>`; }).join('')}</div></div>`;
     $$('.colc', v).forEach(e => e.onclick = () => { COL.sel = e.dataset.c; COL.filter = 'all'; vCollections(v); });
     $('#col-go', v).onclick = colAdd;
-    list.forEach(c => { colLoad(c).then(() => { const n = (COL.items[c.issuer] || [])[0], el = document.querySelector(`[data-cimg="${c.issuer}"]`); if (n && el) colImg(n, el); }); });
+    list.forEach(c => { colLoad(c).then(() => { const n = (COL.items[c.issuer] || [])[0], el = document.querySelector(`[data-cimg="${c.issuer}"]`); if (n && el) { colImg(n, el); } }); });
     return;
   }
   colLoad(cur);
@@ -61,7 +61,7 @@ function colPaintNow() {
   const pr = n => (bestOffer(n.nft_id) || { p: { xrp: Infinity } }).p.xrp;
   l.sort(COL.sort === 'low' ? (a, b) => pr(a) - pr(b) : COL.sort === 'high' ? (a, b) => (pr(b) === Infinity ? -1 : pr(b)) - (pr(a) === Infinity ? -1 : pr(a)) : (a, b) => a.nft_serial - b.nft_serial);
   g.innerHTML = l.slice(0, COL.lim).map(n => { const b = bestOffer(n.nft_id); return `<div class="nfti" data-id="${n.nft_id}"><div class="nimg" data-nimg="${n.nft_id}"></div><div class="nmeta"><b>#${n.nft_serial}</b><span class="${b ? 'up' : 'dim'}">${b ? esc(b.p.txt) : 'Not listed'}</span></div></div>`; }).join('') + (l.length > COL.lim ? `<button class="btn ghost" id="col-more" style="grid-column:1/-1">Show more (${COL.lim} of ${l.length})</button>` : '') || '<p class="dim">Nothing matches.</p>';
-  const mb = $('#col-more'); if (mb) mb.onclick = () => { COL.lim += 36; colPaintNow(); };
+  const mb = $('#col-more'); if (mb) mb.onclick = () => { COL.lim += 24; colPaintNow(); };
   $$('.nfti', g).forEach(e => { e.onclick = () => { COL.item = items.find(n => n.nft_id === e.dataset.id); vCollections($('#view')); }; });
   const toLoad = l.slice(0, COL.lim); toLoad.forEach(n => colImg(n, g.querySelector(`[data-nimg="${n.nft_id}"]`)));
 }
@@ -69,16 +69,29 @@ const colNftObj = n => ({ NFTokenID: n.nft_id, URI: n.uri });
 async function colUri(n) {
   if (n.uri) return; try { const r = await rpc('nft_info', { nft_id: n.nft_id }); if (r && r.uri) n.uri = r.uri; } catch { }
 }
+function colThumb(src, cb) {
+  const im = new Image(); im.onload = () => { try { const s = Math.min(1, 280 / Math.max(im.width, im.height, 1)), cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(im.width * s)); cv.height = Math.max(1, Math.round(im.height * s)); cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); cb(cv.toDataURL('image/jpeg', .8)); } catch { cb(null); } };
+  im.onerror = () => cb(null); im.src = src;
+}
+const colHtml = t => `<img src="${t}" alt="" decoding="async" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">`;
 function colImg(n, el) {
-  if (!el) return; const c = nftCache[n.nft_id];
-  const put = c => { if (c && c.img) el.innerHTML = `<img src="${c.img}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">`; else if (c && c.state === 'fail') el.innerHTML = `<span class="dim" style="font-size:11px;padding:8px;display:block">${esc(c.err || 'No image')}</span>`; };
-  if (c && (c.state === 'done' || c.state === 'fail')) return put(c);
+  if (!el) return;
+  if (n._t) { el.innerHTML = colHtml(n._t); return; }
+  if (n._err) { el.innerHTML = `<span class="dim" style="font-size:11px;padding:8px;display:block">${esc(n._err)}</span>`; return; }
   if (n._q) return; n._q = 1;
-  colQ.push(() => colUri(n).then(() => loadNft(colNftObj(n))).then(() => { const e2 = document.querySelector(`[data-nimg="${n.nft_id}"]`) || el; put(nftCache[n.nft_id]); const e3 = document.querySelector(`[data-cimg="${n.issuer}"]`); if (e3 && !e3.innerHTML) put2(e3, nftCache[n.nft_id]); })); colPump();
+  colQ.push(async () => {
+    try {
+      await colUri(n); const c = await loadNft(colNftObj(n));
+      if (c && c.img) { await new Promise(res => colThumb(c.img, t => { n._t = t; res(); })); c.img = null; c.state = 'idle'; if (!n._t) n._err = 'Image could not be decoded'; }
+      else n._err = (c && c.err) || (c && c.kind === 'video' ? 'Video NFT' : 'No image');
+    } catch (e) { n._err = 'Image failed to load'; }
+    document.querySelectorAll(`[data-nimg="${n.nft_id}"]`).forEach(e => colImg(n, e));
+    document.querySelectorAll(`[data-cimg="${n.issuer}"]`).forEach(e => { if (n._t && !e.innerHTML) e.innerHTML = colHtml(n._t); });
+  }); colPump();
 }
 const put2 = (el, c) => { if (c && c.img) el.innerHTML = `<img src="${c.img}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">`; };
 const colQ = []; let colRun = 0;
-function colPump() { while (colRun < 3 && colQ.length) { colRun++; colQ.shift()().finally(() => { colRun--; colPump(); }); } }
+function colPump() { while (colRun < 2 && colQ.length) { colRun++; colQ.shift()().finally(() => { colRun--; colPump(); }); } }
 function colItem(v) {
   const n = COL.item, cur = colList().find(c => c.issuer === COL.sel) || { name: 'Collection' }, c = nftCache[n.nft_id] || {}, meta = c.meta || {}, offers = COL.offers[n.nft_id] || [], best = bestOffer(n.nft_id), px = S.xrpUsd;
   const flags = nftFlags ? nftFlags(n.flags) : '';

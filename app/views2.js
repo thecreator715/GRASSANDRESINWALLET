@@ -109,7 +109,7 @@ async function nftOffers(nv) {
 const PP = { pair: 'GRASS/XRP', tab: 'swap', dir: 0, slip: 1, addMode: 'two' };
 function poolFor(k) { return S.pools[k]; }
 function vPools(v) {
-  const pairs = ['GRASS/XRP', 'RESIN/XRP', 'RLUSD/XRP', 'GRASS/RESIN', 'GRASS/RLUSD', 'RESIN/RLUSD'];
+  const pairs = SW_K;
   v.innerHTML = `<div class="tabs">${pairs.map(p => `<button data-p="${p}" class="${PP.pair === p ? 'on' : ''}">${p.replace('/', ' / ')}</button>`).join('')}</div><div id="pv"></div>`;
   $$('[data-p]', v).forEach(b => b.onclick = () => { PP.pair = b.dataset.p; PP.dir = 0; vPools(v); });
   const [x, y] = PP.pair.split('/'), pv = $('#pv');

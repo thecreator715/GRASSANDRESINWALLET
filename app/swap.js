@@ -1,5 +1,5 @@
 /* ---------- ADVANCED SWAP & EARN (BONSAI DEX x LUMA style) ---------- */
-const SW_T = ['XRP', 'GRASS', 'RESIN', 'RLUSD'], SW_K = ['GRASS/XRP', 'RESIN/XRP', 'RLUSD/XRP', 'GRASS/RESIN', 'GRASS/RLUSD', 'RESIN/RLUSD'];
+const SW_T = ['XRP', 'GRASS', 'RESIN', 'RLUSD', 'SWAMI', 'BLOOM', '808'], SW_K = ['GRASS/XRP', 'RESIN/XRP', 'RLUSD/XRP', 'GRASS/RESIN', 'GRASS/RLUSD', 'RESIN/RLUSD', 'SWAMI/XRP', 'BLOOM/XRP', '808/XRP', 'GRASS/SWAMI', 'GRASS/BLOOM', 'GRASS/808'];
 PP.rg = PP.rg || '1D';
 const swKey = (a, b) => SW_K.find(k => k === a + '/' + b || k === b + '/' + a);
 const swTvl = (k, p) => { const [x, y] = k.split('/'), a = pxXRP(x), b = pxXRP(y); return p && a != null && b != null ? p.r[x] * a + p.r[y] * b : null; };
