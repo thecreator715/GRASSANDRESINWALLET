@@ -399,6 +399,12 @@ input,textarea,select{-webkit-user-select:text!important;user-select:text!import
 @media(max-width:900px){.swmain{grid-template-columns:1fr}.swstat{grid-template-columns:repeat(2,1fr)}.swg2,.swtcs{grid-template-columns:1fr}.swstat>div:last-child{grid-column:1/-1}}
 </style>
 <style id="swfix">.swtok select{background:none!important;box-shadow:none!important;border:0!important;padding:0 4px!important;min-height:0!important;width:auto!important;margin:0!important;height:auto!important}.swstat b{white-space:normal!important;font-size:14px!important;word-break:break-word}.swslip input{width:92px!important;min-height:0!important;height:28px!important}</style>
+<style id="wlcss">
+.wlhero{position:relative;overflow:hidden;padding-bottom:18px!important}.wlmain{display:flex;gap:18px;align-items:center;flex-wrap:wrap;margin-top:8px}.wlqr{flex:none;padding:10px;border-radius:18px;background:#e9fff4;line-height:0}.wlqr svg{width:min(190px,60vw);height:auto}
+.wlinfo{flex:1 1 220px;min-width:0}.wlbal{font-size:clamp(32px,7vw,46px)!important;margin:4px 0}.wladdr{word-break:break-all;font-size:13px;margin:6px 0 12px;cursor:pointer;color:var(--dim,#a9c4b7)}.wlbtn{display:flex;gap:8px;flex-wrap:wrap}
+.wkr{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.06);font-size:13.5px}.wkr:last-of-type{border:0}.wkr span{color:var(--mute,#7f9a8e)}.wkr b{text-align:right;font-weight:600}
+.wlrow{display:flex;align-items:center;gap:12px;padding:12px;border-radius:16px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);margin-top:8px}.wlrow.on{border-color:rgba(20,229,124,.5);background:linear-gradient(90deg,rgba(20,229,124,.14),rgba(255,255,255,.03))}.wli{color:#14e57c;font-size:18px}.wlm{flex:1;min-width:0}.wlm b{display:block}.wlm span{display:block;font-size:11.5px;color:var(--mute,#7f9a8e);overflow:hidden;text-overflow:ellipsis}.wlv{font-weight:700;white-space:nowrap}
+</style>
 <style id="fit">
 @media(max-width:700px){.coin .qb{display:grid!important;grid-template-columns:1fr 1fr!important;gap:6px!important}.coin .qa{font-size:12px!important;padding:9px 2px!important}.coin{padding:14px!important}}
 @media(min-width:1000px) and (min-height:600px){
@@ -432,6 +438,22 @@ main:has(.dashfit) #view{flex:1;min-height:0}
 
 }
 </style>
+<style id="fit2">
+@media(min-width:1000px) and (min-height:600px){
+.dashfit .holo{flex:0 0 clamp(196px,24vh,250px)!important;min-height:0;overflow:hidden}
+.dashfit .holo .bal{font-size:clamp(22px,3.2vh,36px)!important;line-height:1}.dashfit .holo{padding:12px 16px!important}
+.dashfit .holo .chartbox{min-height:40px!important}
+.dashfit .coins{flex:1 1 0!important;min-height:0;grid-template-columns:1fr 1fr!important;grid-template-rows:1fr 1fr;gap:12px!important}
+.dashfit .coin{padding:12px 16px!important;gap:2px;min-height:0;overflow:hidden;justify-content:space-between}
+.dashfit .coin .cs{display:flex!important;flex-direction:row!important;gap:14px;margin-top:6px!important;font-size:13px}
+.dashfit .coin .spk{display:block!important;position:relative!important;flex:1 1 auto;min-height:30px;height:auto!important;margin-top:8px}
+.dashfit .coin .ch1 b{font-size:20px}.dashfit .coin .pp{font-size:20px!important;font-weight:700}.dashfit .coin .ca{font-size:clamp(20px,2.8vh,30px)!important;margin-top:0!important;line-height:1.1}.dashfit .coin .qb button{padding:6px 2px!important}.dashfit .coin .cs{margin-top:0!important}
+.dashfit .coin .qa{font-size:12px!important;padding:8px 2px!important}
+.dashfit>.g12>div:last-child>.card:nth-child(3){flex:0 0 auto!important}.dashfit>.g12>div:last-child>.card:nth-child(3) svg{height:84px!important;max-height:84px!important}
+.dashfit>.g12>div:last-child>.card:nth-child(4){flex:1 1 0;min-height:0;overflow:hidden}
+.dashfit>.g12{grid-template-columns:1.6fr 1fr!important}
+}
+</style>
 <style id="qb2">.coin{min-height:0!important}.coin .qb{display:grid!important;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}.coin .qa{padding:8px 2px!important;font-size:11px!important;overflow:hidden;text-overflow:ellipsis}.coin .spk{height:56px!important}</style>
 <style id="qb">.qb{display:flex;gap:6px;flex-wrap:wrap;flex-basis:100%;width:100%;margin-top:10px}.qa{flex:1 1 0;min-width:0;padding:8px 4px;text-align:center;border-radius:12px;border:1px solid rgba(255,255,255,.12);background:linear-gradient(180deg,rgba(255,255,255,.09),rgba(255,255,255,.03));color:var(--ink);font:600 11px inherit;font-family:inherit;cursor:pointer;white-space:nowrap}.qa:active{transform:scale(.97)}.qa.p{background:linear-gradient(180deg,#4dffa6,#14e57c);color:#03140a;border-color:transparent}.qa.r{background:linear-gradient(180deg,#ffe29a,#f7b731);color:#2a1800;border-color:transparent}.qa.g{border-color:rgba(20,229,124,.5);color:#7dffbd}
 .arow,.crow{flex-wrap:wrap}.coin .qb{margin-top:12px}.coin .qa{padding:7px 4px;font-size:11px}</style>
@@ -450,6 +472,7 @@ main:has(.dashfit) #view{flex:1;min-height:0}
 <script src="swap.js"></script>
 <script src="wp.js"></script>
 <script src="about.js"></script>
+<script src="wallet.js"></script>
 <script src="app.js"></script>
 <script src="bio.js"></script>
 </body>

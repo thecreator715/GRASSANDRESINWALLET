@@ -178,7 +178,7 @@ const tokUsd = n => { const p = pxXRP(n); return p != null && S.xrpUsd ? p * S.x
 const priceTxt = n => { const u = tokUsd(n); if (u != null) return u >= 1 ? usd(u) : '$' + u.toFixed(u < 0.01 ? 6 : 4); const p = pxXRP(n); return p != null ? fmt(p, 5) + ' XRP' : '—'; };
 const statHTML = n => { const s = Object.assign({}, (D.st || {})[n] || {}); if (s.mcap == null && s.supply && tokUsd(n) != null) s.mcap = s.supply * tokUsd(n); return `<span>Vol <b>${abbr(s.vol)}</b></span><span>MCap <b>${abbr(s.mcap)}</b></span>`; };
 function coinCards(P) {
-  const px = S.xrpUsd, grid = cfg.coinView !== 'list', names = ['XRP', 'GRASS', 'RESIN', 'RLUSD'];
+  const px = S.xrpUsd, grid = cfg.coinView !== 'list', names = ['GRASS', 'RESIN', 'XRP', 'RLUSD'];
   const head = `<div class="cvh"><h3 class="cvt">Balances</h3><div class="seg" id="cv-seg"><button data-cv="list" class="${grid ? '' : 'on'}" aria-label="List view">☰ List</button><button data-cv="grid" class="${grid ? 'on' : ''}" aria-label="Grid view">▦ Grid</button></div></div>`;
   const item = n => { const r = P.rows.find(x => x.name === n) || { amount: 0, val: null }, v = r.val != null ? dispV(px ? r.val * px : r.val) : '—';
     return grid ? `<div class="coin c-${n}" data-asset="${n}"><div class="ch1">${tokIcon(n, 34)}<b>${n}</b></div><div class="pl"><span class="pp">${priceTxt(n)}</span><span data-pct="${n}"></span></div><div class="ca mono">${fmt(r.amount, 2)}</div><div class="cv">${v}</div><div class="cs" data-stat="${n}">${statHTML(n)}</div><div class="spk" data-sp="${n}"></div>${assetBtns(n)}</div>`
@@ -315,7 +315,7 @@ document.addEventListener('click', e => { if (e.target.closest('a,button')) retu
 
 /* ---------- more sheet (mobile) ---------- */
 function openMore() {
-  const items = [['portfolio', 'Portfolio'], ['bot', 'Trading Bot'], ['about', 'About'], ['whitepaper', 'Whitepaper'], ['send', 'Send'], ['receive', 'Receive'], ['airdrop', 'Airdrop'], ['activity', 'Activity'], ['backup', 'Backup'], ['settings', 'Settings']];
+  const items = [['wallet', 'Wallet'], ['portfolio', 'Portfolio'], ['bot', 'Trading Bot'], ['about', 'About'], ['whitepaper', 'Whitepaper'], ['send', 'Send'], ['receive', 'Receive'], ['airdrop', 'Airdrop'], ['activity', 'Activity'], ['backup', 'Backup'], ['settings', 'Settings']];
   openModal(`<h2>More</h2><div class="morelist">${items.map(([id, l]) => `<button data-m="${id}">${svgI(id)}${l}</button>`).join('')}</div><div class="row" style="margin-top:14px"><button class="btn ghost sp" id="mo-lock">Lock wallet</button><button class="btn ghost sp" id="mo-x">Close</button></div>`);
   $$('[data-m]', $('#modal')).forEach(b => b.onclick = () => { closeModal(); go(b.dataset.m); });
   $('#mo-x').onclick = closeModal; $('#mo-lock').onclick = () => { closeModal(); lock(); };

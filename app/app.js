@@ -3,6 +3,7 @@
 const S = { wallet: null, addr: null, funded: false, xrp: 0, owner: 0, lines: [], tx: [], pools: {}, xrpUsd: null, usdSrc: '', reserve: { base: 1, inc: 0.2 }, route: 'dashboard', lastSync: 0, syncing: false, last: Date.now() };
 const ICON = {
   bot: '<rect x="4" y="8" width="16" height="11" rx="3"/><path d="M12 4v4M9 13h.01M15 13h.01M9 16.5h6"/>',
+  wallet: '<rect x="3" y="6" width="18" height="14" rx="3"/><path d="M3 10h18M16 15h2"/><path d="M6 6l9-3 1 3"/>',
   about: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',
   whitepaper: '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h7"/>',
   portfolio: '<path d="M21 12A9 9 0 1112 3v9z"/><path d="M15 3.5A9 9 0 0120.5 9H15z"/>',
@@ -11,7 +12,7 @@ const ICON = {
   airdrop: '<path d="M4 11a8 8 0 0116 0z"/><path d="M4 11l8 9M20 11l-8 9M12 11v9"/>', activity: '<path d="M3 12h4l3-8 4 16 3-8h4"/>', backup: '<rect x="4" y="10" width="16" height="11" rx="3"/><path d="M8 10V7a4 4 0 018 0v3"/>', settings: '<circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 00-.1-1.3l2-1.5-2-3.4-2.3 1a7 7 0 00-2.2-1.3L14 3h-4l-.4 2.5a7 7 0 00-2.2 1.3l-2.3-1-2 3.4 2 1.5a7 7 0 000 2.6l-2 1.5 2 3.4 2.3-1a7 7 0 002.2 1.3L10 21h4l.4-2.5a7 7 0 002.2-1.3l2.3 1 2-3.4-2-1.5c.1-.4.1-.9.1-1.3z"/>'
 };
 const ROUTES = [
-  ['dashboard', 'Home', 'Portfolio, analytics and activity', 'WALLET'], ['assets', 'Assets', 'Your tokens and the live markets', 'WALLET'], ['send', 'Send', 'Send XRP, GRASS, RESIN or any token', 'WALLET'], ['receive', 'Receive', 'Your address, QR code and trust lines', 'WALLET'],
+  ['dashboard', 'Home', 'Portfolio, analytics and activity', 'WALLET'], ['assets', 'Assets', 'Your tokens and the live markets', 'WALLET'], ['send', 'Send', 'Send XRP, GRASS, RESIN or any token', 'WALLET'], ['receive', 'Receive', 'Your address, QR code and trust lines', 'WALLET'], ['wallet', 'Wallet', 'Your address, QR, balances, security and connected wallets', 'WALLET'],
   ['pools', 'Swap & Earn', 'Swap tokens and earn fees as a liquidity provider', 'TRADE'], ['nfts', 'My NFTs', 'Your NFTs with images, details, send and receive', 'TRADE'], ['airdrop', 'Airdropper', 'Send tokens to many wallets in one run', 'TRADE'],
   ['portfolio', 'Portfolio', 'All connected wallets: charts, holdings and token details', 'WALLET'], ['bot', 'Trading Bot', 'Arbitrage and mean reversion across every AMM pair', 'TRADE'], ['about', 'About', 'The Grass Menagerie, the $GRASS token and how to start', 'WALLET'], ['whitepaper', '$GRASS Whitepaper', 'Reward-first token design, epochs, burns and disclosures', 'WALLET'], ['activity', 'Activity', 'Every transaction on this wallet', 'ACCOUNT'], ['backup', 'Backup & Keys', 'Seed phrase and seed QR code', 'ACCOUNT'], ['settings', 'Settings', 'Token issuers, contacts, security and network', 'ACCOUNT'], ['asset', 'Asset', '', null]
 ];
@@ -182,7 +183,7 @@ function go(r) {
   closeModal(); render(); window.scrollTo({ top: 0 });
 }
 function render() {
-  const v = $('#view'); const fn = { dashboard: vDash, assets: vAssets, asset: vAsset, send: vSend, receive: vReceive, nfts: vNfts, pools: vPools, airdrop: vAirdrop, portfolio: vPortfolio, bot: vBot, about: vAbout, whitepaper: vWhitepaper, activity: vActivity, backup: vBackup, settings: vSettings }[S.route];
+  const v = $('#view'); const fn = { dashboard: vDash, assets: vAssets, asset: vAsset, send: vSend, receive: vReceive, nfts: vNfts, pools: vPools, airdrop: vAirdrop, portfolio: vPortfolio, bot: vBot, wallet: vWallet, about: vAbout, whitepaper: vWhitepaper, activity: vActivity, backup: vBackup, settings: vSettings }[S.route];
   renderBanner(); try { fn(v); } catch (e) { v.innerHTML = `<div class="note bad">Something went wrong drawing this page: ${esc(e.message)}</div>`; console.error(e); }
 }
 function renderBanner() {
