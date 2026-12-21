@@ -176,7 +176,8 @@ function bindAssetRows(v) {
 const abbr = n => n == null || isNaN(n) ? '—' : n >= 1e9 ? '$' + (n / 1e9).toFixed(2) + 'B' : n >= 1e6 ? '$' + (n / 1e6).toFixed(2) + 'M' : n >= 1e3 ? '$' + (n / 1e3).toFixed(1) + 'K' : '$' + n.toFixed(2);
 const tokUsd = n => { const p = pxXRP(n); return p != null && S.xrpUsd ? p * S.xrpUsd : n === 'XRP' ? D.st?.XRP?.price ?? null : null; };
 const priceTxt = n => { const u = tokUsd(n); if (u != null) return u >= 1 ? usd(u) : '$' + u.toFixed(u < 0.01 ? 6 : 4); const p = pxXRP(n); return p != null ? fmt(p, 5) + ' XRP' : '—'; };
-const statHTML = n => { const s = Object.assign({}, (D.st || {})[n] || {}); if (s.mcap == null && s.supply && tokUsd(n) != null) s.mcap = s.supply * tokUsd(n); return `<span>Vol <b>${abbr(s.vol)}</b></span><span>MCap <b>${abbr(s.mcap)}</b></span>`; };
+const statHTML = n => { const s = Object.assign({}, (D.st || {})[n] || {}); if (s.mcap == null && s.supply && tokUsd(n) != null) s.mcap = s.supply * tokUsd(n); const p = S.pools && S.pools[n + '/XRP'], tvl = p && p.r && p.r.XRP != null && S.xrpUsd ? 2 * Number(p.r.XRP) * S.xrpUsd : null, iss = (cfg.issuers || {})[n];
+  return `<span>Vol <b>${abbr(s.vol)}</b></span><span>MCap <b>${abbr(s.mcap)}</b></span><span class="cx">Supply <b>${s.supply ? abbr(s.supply).replace('$', '') : '—'}</b></span><span class="cx">Pool <b>${n === 'XRP' ? '—' : abbr(tvl)}</b></span><span class="cx">${n === 'XRP' ? 'Network' : 'Issuer'} <b>${n === 'XRP' ? 'XRPL' : iss ? iss.slice(0, 5) + '…' + iss.slice(-4) : '—'}</b></span>`; };
 function coinCards(P) {
   const px = S.xrpUsd, grid = cfg.coinView !== 'list', names = ['GRASS', 'RESIN', 'XRP', 'RLUSD'];
   const head = `<div class="cvh"><h3 class="cvt">Balances</h3><div class="seg" id="cv-seg"><button data-cv="list" class="${grid ? '' : 'on'}" aria-label="List view">☰ List</button><button data-cv="grid" class="${grid ? 'on' : ''}" aria-label="Grid view">▦ Grid</button></div></div>`;

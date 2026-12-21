@@ -454,6 +454,17 @@ main:has(.dashfit) #view{flex:1;min-height:0}
 .dashfit>.g12{grid-template-columns:1.6fr 1fr!important}
 }
 </style>
+<style id="fit3">
+@media(min-width:1000px) and (min-height:600px){
+.dashfit .holo{flex:0 0 clamp(215px,27vh,420px)!important}
+.dashfit .holo .bal{font-size:clamp(28px,4.2vh,46px)!important}
+.dashfit .coin .qb{grid-auto-rows:34px!important;grid-template-rows:none!important;align-content:end;margin-top:auto!important}
+.dashfit .coin .qb .qa,.dashfit .coin .qb button{height:34px!important;min-height:0!important;padding:0 2px!important;font-size:12px!important;border-radius:10px!important}
+.dashfit .coin .cs{display:flex!important;flex-wrap:wrap;gap:4px 14px!important;font-size:12.5px}
+.dashfit .coin .cs .cx{opacity:.85}
+.dashfit .coin .spk{max-height:70px}@media(max-height:1000px){.dashfit .coin .cs .cx:last-child{display:none}.dashfit .coin .qb{grid-auto-rows:30px!important}.dashfit .coin .qb .qa,.dashfit .coin .qb button{height:30px!important}}
+}
+</style>
 <style id="qb2">.coin{min-height:0!important}.coin .qb{display:grid!important;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}.coin .qa{padding:8px 2px!important;font-size:11px!important;overflow:hidden;text-overflow:ellipsis}.coin .spk{height:56px!important}</style>
 <style id="qb">.qb{display:flex;gap:6px;flex-wrap:wrap;flex-basis:100%;width:100%;margin-top:10px}.qa{flex:1 1 0;min-width:0;padding:8px 4px;text-align:center;border-radius:12px;border:1px solid rgba(255,255,255,.12);background:linear-gradient(180deg,rgba(255,255,255,.09),rgba(255,255,255,.03));color:var(--ink);font:600 11px inherit;font-family:inherit;cursor:pointer;white-space:nowrap}.qa:active{transform:scale(.97)}.qa.p{background:linear-gradient(180deg,#4dffa6,#14e57c);color:#03140a;border-color:transparent}.qa.r{background:linear-gradient(180deg,#ffe29a,#f7b731);color:#2a1800;border-color:transparent}.qa.g{border-color:rgba(20,229,124,.5);color:#7dffbd}
 .arow,.crow{flex-wrap:wrap}.coin .qb{margin-top:12px}.coin .qa{padding:7px 4px;font-size:11px}</style>
