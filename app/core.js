@@ -57,12 +57,15 @@ const cfg = loadCfg();
 const saveCfg = () => store.set('gr_cfg', JSON.stringify(cfg));
 
 /* ---------- XRPL transport: fetch first, curl through the desktop app as fallback ---------- */
-const NODES = ['https://xrplcluster.com/', 'https://s1.ripple.com:51234/', 'https://s2.ripple.com:51234/'];
+const NODES = ['https://xrplcluster.com/', 'https://s1.ripple.com:51234/', 'https://s2.ripple.com:51234/', 'https://xrpl.ws/', 'https://rippleapi.sologenic.org/'];
+const RPC_CACHE = new Map(), RPC_INFLIGHT = new Map(); let FAST = 0;
+const RPC_WRITE = /^(submit|submit_multisigned|sign|sign_for)$/;
+const RPC_TTL = { server_info: 8000, fee: 6000, ledger: 4000, book_offers: 3000, amm_info: 5000, account_info: 3000, account_lines: 4000, account_tx: 6000, gateway_balances: 6000, account_nfts: 8000, account_objects: 6000, account_offers: 4000 };
 let desk = null;       // desktop capability (installed app only)
 let netMode = null;    // 'fetch' | 'curl' | 'none'
 
 async function viaFetch(url, body) {
-  const c = new AbortController(); const t = setTimeout(() => c.abort(), 9000);
+  const c = new AbortController(); const t = setTimeout(() => c.abort(), 7000);
   try {
     const r = await fetch(url, body === undefined ? { signal: c.signal } : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: c.signal });
     return await r.json();
@@ -77,26 +80,57 @@ async function viaCurl(url, body) {
 }
 async function detectNet(force) {
   if (netMode && netMode !== 'none' && !force) return netMode;
-  try { await viaFetch(NODES[0], { method: 'server_info', params: [{}] }); return netMode = 'fetch'; } catch { }
+  try { await Promise.any(NODES.slice(0, 3).map(u => viaFetch(u, { method: 'server_info', params: [{}] }))); return netMode = 'fetch'; } catch { }
   if (desk?.childProcess) {
     try { const st = await desk.permissions.state('full-access'); if (st === 'granted') { await viaCurl(NODES[0], { method: 'server_info', params: [{}] }); return netMode = 'curl'; } } catch { }
   }
   return netMode = 'none';
 }
+async function rpcOne(url, method, params) {
+  const body = { method, params: [Object.assign({ api_version: 1 }, params)] };
+  const j = netMode === 'fetch' ? await viaFetch(url, body) : await viaCurl(url, body);
+  const r = j.result || j;
+  if (r.status === 'error') { const e = new Error(r.error_message || r.error); e.code = r.error; e.res = r; throw e; }
+  return r;
+}
+const RPC_SOFT = c => !c || c === 'slowDown' || c === 'tooBusy' || c === 'noNetwork' || c === 'noCurrent' || c === 'noClosed';
 async function rpc(method, params = {}) {
   if (!netMode) await detectNet();
   if (netMode === 'none') { const e = new Error('No network path to XRPL. Install as Mac app and enable access.'); e.code = 'offline'; throw e; }
-  let last;
-  for (const url of NODES) {
-    try {
-      const body = { method, params: [Object.assign({ api_version: 1 }, params)] };
-      const j = netMode === 'fetch' ? await viaFetch(url, body) : await viaCurl(url, body);
-      const r = j.result || j;
-      if (r.status === 'error') { const e = new Error(r.error_message || r.error); e.code = r.error; e.res = r; throw e; }
-      return r;
-    } catch (e) { last = e; if (e.code && e.code !== 'slowDown' && e.code !== 'tooBusy') throw e; }
+  const write = RPC_WRITE.test(method), key = write ? '' : method + JSON.stringify(params), ttl = RPC_TTL[method] || 0;
+  if (!write) {
+    const c = RPC_CACHE.get(key); if (c && Date.now() - c.t < ttl) return c.r;
+    if (RPC_INFLIGHT.has(key)) return RPC_INFLIGHT.get(key);
   }
-  throw last || new Error('XRPL request failed');
+  const run = (async () => {
+    let last;
+    for (let pass = 0; pass < 2; pass++) {
+      if (write || netMode === 'curl') {
+        for (let i = 0; i < NODES.length; i++) {
+          const url = NODES[(FAST + i) % NODES.length];
+          try { const r = await rpcOne(url, method, params); FAST = (FAST + i) % NODES.length; return r; }
+          catch (e) { last = e; if (!RPC_SOFT(e.code)) throw e; }
+        }
+      } else {
+        // reads: ask the fast node first, add backups after 1.2 s, take the first good answer
+        const order = NODES.map((_, i) => NODES[(FAST + i) % NODES.length]);
+        try {
+          return await new Promise((res, rej) => {
+            let pending = 0, done = false, errs = [], hard = null;
+            const fire = url => { pending++; rpcOne(url, method, params).then(r => { if (!done) { done = true; FAST = NODES.indexOf(url); res(r); } }, e => { errs.push(e); if (!RPC_SOFT(e.code)) hard = hard || e; if (--pending === 0 && next >= order.length && !done) { done = true; rej(hard || errs[0]); } else if (!done && pending === 0 && next < order.length) launch(); }); };
+            let next = 0; const launch = () => { if (next < order.length) fire(order[next++]); };
+            launch(); const tm = setInterval(() => { if (done || next >= order.length) return clearInterval(tm); launch(); }, 1200);
+            setTimeout(() => clearInterval(tm), 12000);
+          });
+        } catch (e) { last = e; if (!RPC_SOFT(e.code)) throw e; }
+      }
+      await new Promise(r => setTimeout(r, 400));
+    }
+    throw last || new Error('XRPL request failed');
+  })();
+  if (write) { try { return await run; } finally { RPC_CACHE.clear(); } }
+  RPC_INFLIGHT.set(key, run);
+  try { const r = await run; if (ttl) RPC_CACHE.set(key, { t: Date.now(), r }); return r; } finally { RPC_INFLIGHT.delete(key); }
 }
 async function getJSON(url) {
   if (!netMode) await detectNet();
