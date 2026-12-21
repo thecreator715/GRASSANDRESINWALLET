@@ -34,7 +34,7 @@ async function rwTxs(account, limit = 200) {
 function rwApplyTokens(c) {
   for (const t of c.tokens || []) {
     if (!t.n || !t.i || TOK.includes(t.n)) continue;
-    cfg.issuers[t.n] = cfg.issuers[t.n] || t.i; XT.push(t.n); TOK.push(t.n);
+    cfg.issuers[t.n] = cfg.issuers[t.n] || t.i; if (t.h && /^[0-9A-F]{40}$/.test(t.h)) { cfg.hexes = cfg.hexes || {}; cfg.hexes[t.n] = t.h; } XT.push(t.n); TOK.push(t.n);
   }
 }
 async function rwLoadCfg(force) {
@@ -169,7 +169,7 @@ function vAdmin(v) {
   <div class="glass card" style="margin-top:18px"><h3>3 · Platform tokens</h3>
     <p class="mute" style="margin-top:0">Every token here earns rewards and appears in the wallet, portfolio, Send and trust-line lists for everyone.</p>
     <div id="ad-toks"></div>
-    <div class="row" style="margin-top:10px"><div class="f sp"><label>Symbol</label><input id="ad-ts" placeholder="e.g. HEMP" maxlength="20"></div><div class="f sp" style="flex:2"><label>Issuer address</label><input id="ad-ti" class="mono" placeholder="r…" spellcheck="false"></div><div class="f" style="width:90px"><label>Rate %</label><input id="ad-tr" placeholder="default"></div></div>
+    <div class="row" style="margin-top:10px"><div class="f sp"><label>Symbol</label><input id="ad-ts" placeholder="e.g. HEMP" maxlength="20"></div><div class="f sp" style="flex:2"><label>Issuer address</label><input id="ad-ti" class="mono" placeholder="r…" spellcheck="false"></div><div class="f sp" style="flex:2"><label>Currency hex (optional, 40 characters)</label><input id="ad-th" class="mono" placeholder="auto from the symbol when empty" spellcheck="false" maxlength="40"></div><div class="f" style="width:90px"><label>Rate %</label><input id="ad-tr" placeholder="default"></div></div>
     <div class="row"><button class="btn ghost sm" id="ad-tadd">Add token</button><button class="btn sm" id="ad-pub" ${w ? '' : 'disabled'}>Publish settings and tokens to the ledger</button></div>
     <p class="dim" style="font-size:12px;margin-bottom:0">Publishing signs one AccountSet from the rewards wallet. All wallets pick it up within minutes.</p><div id="ad-pst"></div></div>
   </div><div>
@@ -192,11 +192,12 @@ function vAdmin(v) {
     rpc('account_info', { account: w.address, ledger_index: 'current' }).then(async i => { const l = await rpc('account_lines', { account: w.address, limit: 400 }); if (!$('#ad-bal')) return; $('#ad-bal').innerHTML = kv('XRP', fmt(Number(i.account_data.Balance) / 1e6, 4)) + l.lines.map(x => kv(esc(rwName(x.currency)), fmt(Number(x.balance), 4))).join(''); }).catch(e => { if ($('#ad-bal')) $('#ad-bal').innerHTML = e.code === 'actNotFound' ? '<div class="note">Not activated yet. Send at least 1 XRP to this address.</div>' : esc(e.message); });
   }
   $('#ad-tadd').onclick = () => {
-    const n = $('#ad-ts').value.trim(), i = $('#ad-ti').value.trim(), r = $('#ad-tr').value.trim();
+    const n = $('#ad-ts').value.trim(), i = $('#ad-ti').value.trim(), r = $('#ad-tr').value.trim(), h = ($('#ad-th').value || '').trim().toUpperCase();
+    if (h && !/^[0-9A-F]{40}$/.test(h)) return toast('Currency hex must be exactly 40 characters, 0-9 and A-F', 'bad');
     if (!n || !/^[A-Za-z0-9$_-]{1,20}$/.test(n)) return toast('Use letters and digits for the symbol', 'bad');
     if (!xrpl.isValidClassicAddress(i)) return toast('Issuer is not a valid address', 'bad');
     if (TOK.includes(n) && !toks.find(t => t.n === n)) return toast(n + ' is already on the platform', 'bad');
-    toks = toks.filter(t => t.n !== n); toks.push({ n, i, ...(r ? { r: Number(r) } : {}) }); $('#ad-ts').value = $('#ad-ti').value = $('#ad-tr').value = ''; drawToks();
+    toks = toks.filter(t => t.n !== n); toks.push({ n, i, ...(h ? { h } : {}), ...(r ? { r: Number(r) } : {}) }); $('#ad-ts').value = $('#ad-ti').value = $('#ad-tr').value = $('#ad-th').value = ''; drawToks();
   };
   $('#ad-pub').onclick = async () => {
     const ww = rwWallet(); if (!ww) return;

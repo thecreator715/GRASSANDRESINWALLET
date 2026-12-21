@@ -28,6 +28,7 @@ function numStr(n) {
 /* currency codes */
 function curHex(c) {
   if (c === 'XRP') return 'XRP';
+  try { const o = cfg && cfg.hexes && cfg.hexes[c]; if (o) return o; } catch { }
   if (/^[A-Za-z0-9]{3}$/.test(c)) return c;
   let h = '';
   for (const ch of c) h += ch.charCodeAt(0).toString(16).padStart(2, '0');
