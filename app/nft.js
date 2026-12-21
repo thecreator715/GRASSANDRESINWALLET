@@ -36,13 +36,19 @@ function isPublicUrl(u) {
   }
   return true;
 }
+/* path gateways plus subdomain gateways (cid.ipfs.host), which many hosts serve more reliably for CIDv1 */
+function ipfsAll(p) {
+  const out = GATEWAYS.map(g => g + p), m = p.match(/^(baf[a-z0-9]{50,})(\/.*)?$/);
+  if (m) ['dweb.link', 'w3s.link', '4everland.io'].forEach(h => out.push(`https://${m[1]}.ipfs.${h}${m[2] || ''}`));
+  return out;
+}
 function candidates(u) {
   u = (u || '').trim();
   if (!u) return [];
-  if (u.startsWith('ipfs://')) { const p = u.slice(7).replace(/^ipfs\//, ''); return GATEWAYS.map(g => g + p); }
+  if (u.startsWith('ipfs://')) return ipfsAll(u.slice(7).replace(/^ipfs\//, ''));
   if (u.startsWith('ar://')) return ['https://arweave.net/' + u.slice(5)];
   if (/^https?:\/\//.test(u)) { if (!isPublicUrl(u)) return []; const m = u.match(/^https?:\/\/[^/]+\/ipfs\/(.+)$/); return m ? [u, ...GATEWAYS.filter(g => !u.startsWith(g)).map(g => g + m[1])] : [u]; }
-  if (/^(Qm[1-9A-HJ-NP-Za-km-z]{44}|baf[a-z0-9]{50,})/.test(u)) return GATEWAYS.map(g => g + u);
+  if (/^(Qm[1-9A-HJ-NP-Za-km-z]{44}|baf[a-z0-9]{50,})/.test(u)) return ipfsAll(u);
   return [];
 }
 
@@ -61,7 +67,7 @@ function runCapture(cmd, args, timeoutMs = 35000) {
 }
 async function fetchB64(url, max = 6000000, signal) {
   if (netMode === 'curl') {
-    const o = await runCapture('sh', ['-c', `curl -sS -L -m 15 --max-filesize ${max} --max-redirs 4 --proto '=http,https' "$1" | base64`, 'sh', url]);
+    const o = await runCapture('sh', ['-c', `curl -sS -f -L -m 15 -A 'Mozilla/5.0' --max-filesize ${max} --max-redirs 4 --proto '=http,https' "$1" | base64`, 'sh', url]);
     return o.replace(/\s+/g, '');
   }
   const res = await fetch(url, signal ? { signal } : undefined); if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -78,9 +84,15 @@ function sniff(b) {
   if (b.startsWith('AAAA')) { const h = atob(b.slice(0, 48)); if (/ftyp(avif|avis)/.test(h)) return 'image/avif'; if (/ftyp(heic|heix|mif1)/.test(h)) return null; return 'video'; }
   if (b.startsWith('GkXf')) return 'video';
   if (b.startsWith('Qk')) return 'image/bmp';
+  if (b.startsWith('SUkq') || b.startsWith('TU0A')) return null;
+  const t = unb64Txt(b.slice(0, 2000)); if (/<svg[\s>]/i.test(t) && !/<html[\s>]/i.test(t)) return 'image/svg+xml';
   return null;
 }
 const unb64Txt = b => { try { return td.decode(unb64(b)).replace(/^\uFEFF/, '').trim(); } catch { return ''; } };
+function htmlInfo(b) {
+  const t = unb64Txt(b.slice(0, 3000)); if (!/^\s*(<!doctype html|<html|<head|<body|<\?xml[^>]*>\s*<html)/i.test(t) && !/<html[\s>]/i.test(t)) return null;
+  const ti = t.match(/<title[^>]*>([^<]{0,60})/i); return { title: ti ? ti[1].trim() : '', listing: /Index of \/ipfs\//i.test(t) };
+}
 function usable(b) {
   const m = sniff(b); if (m) return true;
   const t = unb64Txt(b.slice(0, 4000)); return t.startsWith('{') || t.startsWith('[');
@@ -88,14 +100,28 @@ function usable(b) {
 async function firstOk(list) {
   /* race the gateways: the best known one starts now, backups join every 700 ms, first good file wins, the rest are cancelled */
   list = list.slice().sort((x, y) => gwRank(x) - gwRank(y));
+  const host = u => { try { return new URL(u).hostname.replace(/^.*\.ipfs\./, '').replace(/^www\./, ''); } catch { return '?'; } };
   return new Promise((resolve, reject) => {
-    const ctl = []; let done = false, pending = list.length, last, timers = [];
+    const ctl = []; let done = false, pending = list.length, timers = [], errs = [];
     const fin = (ok, v) => { if (done) return; done = true; timers.forEach(clearTimeout); ctl.forEach(c => { try { c.abort(); } catch { } }); ok ? resolve(v) : reject(v); };
+    const bad = (u, why) => { errs.push(host(u) + ': ' + why); };
     list.forEach((u, i) => timers.push(setTimeout(async () => {
       if (done) return; const c = new AbortController(); ctl.push(c); const to = setTimeout(() => c.abort(), 14000);
-      try { const b = await fetchB64(u, 6000000, c.signal); if (b && usable(b)) { gwNote(u); fin(true, b); } else last = new Error('Gateway returned a web page, not a file'); }
-      catch (e) { last = e; }
-      clearTimeout(to); if (!done && --pending <= 0) fin(false, last || new Error('unreachable'));
+      try {
+        const b = await fetchB64(u, 6000000, c.signal);
+        if (!b) bad(u, 'empty reply');
+        else if (usable(b)) { gwNote(u); fin(true, b); }
+        else {
+          const h = htmlInfo(b);
+          if (h && h.listing) { /* a folder page: open the first file in it */
+            const t = unb64Txt(b), links = [...t.matchAll(/href="([^"?#]+)"/g)].map(m => m[1]).filter(x => !/^\.\.?\/?$|^\/ipfs\/?$|^https?:|^\/$/i.test(x) && !x.endsWith('/'));
+            const pick = links.find(x => /\.(png|jpe?g|gif|webp|svg|avif|json)$/i.test(x)) || links[0];
+            if (pick) { try { const b2 = await fetchB64(u.replace(/\/?$/, '/') + pick.replace(/^.*\//, ''), 6000000, c.signal); if (b2 && usable(b2)) { gwNote(u); fin(true, b2); } } catch { } }
+            if (!done) bad(u, 'folder with no usable file');
+          } else bad(u, h ? 'web page' + (h.title ? ' (' + h.title + ')' : '') : 'not an image or JSON');
+        }
+      } catch (e) { bad(u, c.signal.aborted ? 'timed out' : String(e.message || e).replace(/^The requested URL returned error: /, 'HTTP ').slice(0, 50)); }
+      clearTimeout(to); if (!done && --pending <= 0) fin(false, new Error('No gateway had the file. ' + errs.slice(0, 3).join(' · ')));
     }, i * 700)));
     if (!list.length) fin(false, new Error('unreachable'));
   });
