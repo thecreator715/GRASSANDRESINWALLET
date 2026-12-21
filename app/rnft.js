@@ -19,6 +19,7 @@ function rnParse(uri) {
   return { amt: t[0], sym: m[1], n: +m[2], N: +m[3], th };
 }
 /* the gorgeous art: drawn from the data on the NFT, never stored as a file */
+const RN_SITE = 'https://thecreator715.github.io/GRASSANDRESINWALLET/';
 function rnCard(o, w = 600) {
   const T = RN_TH[o.th] || RN_TH.grass, h = Math.round(w * 4 / 3), c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'), s = w / 600, cx = w / 2;
   const lg = (x0, y0, x1, y1, st) => { const g = x.createLinearGradient(x0, y0, x1, y1); st.forEach(([p, col]) => g.addColorStop(p, col)); return g; };
@@ -42,26 +43,30 @@ function rnCard(o, w = 600) {
   [[46, 46], [w / s - 46, 46], [46, h / s - 46], [w / s - 46, h / s - 46]].forEach(([gx, gy]) => { x.fillStyle = lg((gx - 8) * s, (gy - 8) * s, (gx + 8) * s, (gy + 8) * s, [[0, T.g2], [1, T.g3]]); x.beginPath(); x.moveTo(gx * s, (gy - 9) * s); x.lineTo((gx + 9) * s, gy * s); x.lineTo(gx * s, (gy + 9) * s); x.lineTo((gx - 9) * s, gy * s); x.fill(); });
   /* header pill */
   x.fillStyle = '#00000066'; rr(cx - 150 * s, 62 * s, 300 * s, 40 * s, 20 * s); x.fill(); x.strokeStyle = T.g2 + '88'; x.lineWidth = 1.5 * s; rr(cx - 150 * s, 62 * s, 300 * s, 40 * s, 20 * s); x.stroke();
-  x.fillStyle = T.g2; x.font = `600 ${15 * s}px Outfit,sans-serif`; ct('BONSAI · REDEEMABLE', cx, 88 * s, 4.5 * s);
+  x.fillStyle = T.g2; x.font = `600 ${15 * s}px Outfit,sans-serif`; ct('LYRIAN LABS', cx, 88 * s, 7 * s);
   /* medallion */
   const cy = h * .41, R = 152 * s;
   x.fillStyle = rg(cx, cy, R * .6, R * 1.75, [[0, T.g1 + 'aa'], [.5, T.g3 + '44'], [1, 'transparent']]); x.beginPath(); x.arc(cx, cy, R * 1.75, 0, 7); x.fill();
   const ring = lg(cx - R, cy - R, cx + R, cy + R, [[0, T.g2], [.5, T.g1], [1, T.g3]]); x.fillStyle = ring; x.beginPath(); x.arc(cx, cy, R, 0, 7); x.fill();
   x.fillStyle = rg(cx - R * .3, cy - R * .4, 6, R, [[0, T.bg], [1, '#030706']]); x.beginPath(); x.arc(cx, cy, R - 15 * s, 0, 7); x.fill();
   x.strokeStyle = ring; x.lineWidth = 3 * s; x.beginPath(); x.arc(cx, cy, R - 30 * s, 0, 7); x.stroke();
-  x.strokeStyle = T.g2 + '99'; x.lineWidth = 2 * s; for (let i = 0; i < 60; i++) { const a = i / 60 * 6.2832, l = i % 5 ? 8 : 15; x.beginPath(); x.moveTo(cx + Math.cos(a) * (R - 42 * s), cy + Math.sin(a) * (R - 42 * s)); x.lineTo(cx + Math.cos(a) * (R - (42 + l) * s), cy + Math.sin(a) * (R - (42 + l) * s)); x.stroke(); }
+  x.strokeStyle = T.g2 + '99'; x.lineWidth = 2 * s; for (let i = 0; i < 60; i++) { const a = i / 60 * 6.2832, l = i % 5 ? 8 : 15; if (Math.sin(a) > .38) continue; x.beginPath(); x.moveTo(cx + Math.cos(a) * (R - 42 * s), cy + Math.sin(a) * (R - 42 * s)); x.lineTo(cx + Math.cos(a) * (R - (42 + l) * s), cy + Math.sin(a) * (R - (42 + l) * s)); x.stroke(); }
   /* amount and symbol: both centred on the same vertical axis, the pair centred inside the ring */
   const amt = String(o.amt), fs = (amt.length > 8 ? 52 : amt.length > 6 ? 66 : amt.length > 3 ? 92 : 124) * s;
-  x.font = `800 ${fs}px Outfit,sans-serif`; x.textBaseline = 'middle'; x.fillStyle = lg(cx, cy - fs, cx, cy + fs * .6, [[0, '#ffffff'], [1, T.g2]]); x.fillText(amt, cx, cy - R * .12);
-  const sym = o.sym.toUpperCase(), sf = (sym.length > 6 ? 22 : 28) * s; x.font = `700 ${sf}px Outfit,sans-serif`; x.fillStyle = T.g2; ct(sym, cx, cy + R * .5, 7 * s);
+  x.font = `800 ${fs}px Outfit,sans-serif`; x.textBaseline = 'middle'; x.fillStyle = lg(cx, cy - fs, cx, cy + fs * .6, [[0, '#ffffff'], [1, T.g2]]); x.fillText(amt, cx, cy - R * .2);
+  const sym = o.sym.toUpperCase(), sf = (sym.length > 6 ? 22 : 28) * s; x.font = `700 ${sf}px Outfit,sans-serif`; x.fillStyle = T.g2; ct(sym, cx, cy + R * .42, 7 * s);
   x.textBaseline = 'alphabetic';
   /* title block */
   x.fillStyle = '#ffffff'; x.font = `700 ${40 * s}px Outfit,sans-serif`; let nm = o.name || o.sym + ' Note'; while (x.measureText(nm).width > w - 120 * s && nm.length > 4) nm = nm.slice(0, -2); if (nm !== (o.name || o.sym + ' Note')) nm = nm.trim() + '…'; x.fillText(nm, cx, h * .735);
   const no = `No. ${String(o.n).padStart(String(o.N).length, '0')} / ${o.N}`; x.font = `500 ${20 * s}px "JetBrains Mono",monospace`; const nw = x.measureText(no).width + 36 * s;
   x.fillStyle = T.g1 + '33'; rr(cx - nw / 2, h * .76, nw, 36 * s, 18 * s); x.fill(); x.strokeStyle = T.g2 + '77'; x.lineWidth = 1.2 * s; rr(cx - nw / 2, h * .76, nw, 36 * s, 18 * s); x.stroke(); x.fillStyle = T.g2; x.textBaseline = 'middle'; x.fillText(no, cx, h * .76 + 19 * s); x.textBaseline = 'alphabetic';
-  x.strokeStyle = lg(60 * s, 0, w - 60 * s, 0, [[0, 'transparent'], [.5, T.g2], [1, 'transparent']]); x.lineWidth = 2 * s; x.beginPath(); x.moveTo(60 * s, h * .845); x.lineTo(w - 60 * s, h * .845); x.stroke();
-  x.fillStyle = '#ffffffcc'; x.font = `400 ${18 * s}px Outfit,sans-serif`; x.fillText(`Carries ${amt} ${o.sym}. Send it, or redeem it for the tokens.`, cx, h * .885);
-  x.fillStyle = '#ffffff77'; x.font = `400 ${13 * s}px "JetBrains Mono",monospace`; x.fillText(o.vault ? short(o.vault, 6) : '', cx, h * .925);
+  x.strokeStyle = lg(60 * s, 0, w - 60 * s, 0, [[0, 'transparent'], [.5, T.g2], [1, 'transparent']]); x.lineWidth = 2 * s; x.beginPath(); x.moveTo(60 * s, h * .815); x.lineTo(w - 60 * s, h * .815); x.stroke();
+  x.fillStyle = '#ffffffcc'; x.font = `400 ${17 * s}px Outfit,sans-serif`; x.fillText(`Carries ${amt} ${o.sym}. Send it, or redeem it for the tokens.`, cx, h * .846);
+  const url = RN_SITE, qy = h - 34 * s - 12 * s - 62 * s, qx = w - 60 * s - 62 * s;
+  x.textAlign = 'left'; x.fillStyle = '#ffffff88'; x.font = `400 ${13 * s}px "JetBrains Mono",monospace`; x.fillText(o.vault ? short(o.vault, 6) : '', 60 * s, qy + 22 * s);
+  x.fillStyle = T.g2; x.font = `600 ${15 * s}px Outfit,sans-serif`; x.fillText('LYRIAN LABS', 60 * s, qy + 44 * s);
+  x.fillStyle = '#ffffffbb'; x.font = `400 ${13 * s}px "JetBrains Mono",monospace`; x.fillText(url.replace(/^https?:\/\//, ''), 60 * s, qy + 62 * s); x.textAlign = 'center';
+  try { const q = qrcode(0, 'M'); q.addData(url); q.make(); const n = q.getModuleCount(), m = 62 * s / (n + 2); x.fillStyle = '#ffffff'; rr(qx, qy, 62 * s, 62 * s, 6 * s); x.fill(); x.fillStyle = '#000'; for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (q.isDark(r, k)) x.fillRect(qx + (k + 1) * m, qy + (r + 1) * m, m + .3, m + .3); } catch (e) { }
   /* holographic sheen */
   x.save(); rr(18 * s, 18 * s, w - 36 * s, h - 36 * s, 36 * s); x.clip(); x.fillStyle = lg(0, h * .1, w, h * .55, [[0, 'transparent'], [.45, 'transparent'], [.5, '#ffffff14'], [.56, T.g2 + '12'], [.62, 'transparent'], [1, 'transparent']]); x.fillRect(0, 0, w, h); x.restore();
   return c;
