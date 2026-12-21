@@ -31,7 +31,7 @@ button,input,select,textarea{font:inherit;color:inherit}.mono{font-family:'JetBr
 
 <div id="app" class="shell" hidden>
   <aside class="side">
-    <div class="brand"><span id="logo"></span><div><b>GRASS<span class="amp">&amp;</span>RESIN</b><small>MAINNET WALLET</small></div></div>
+    <div class="brand"><span id="logo"></span><div><b>GRASS<span class="amp">&amp;</span>RESIN</b><small>XRPL MAINNET WALLET</small></div></div>
     <nav id="nav"></nav>
     <div class="sidefoot">
       <div class="who"><i class="dot" id="netdot"></i><div><small id="netlbl">Connecting…</small><b class="mono" id="whoaddr"></b></div></div>
@@ -57,7 +57,7 @@ button,input,select,textarea{font:inherit;color:inherit}.mono{font-family:'JetBr
 .shell{display:grid;grid-template-columns:252px 1fr;min-height:100vh}
 .side{position:sticky;top:0;height:100vh;padding:22px 14px;display:flex;flex-direction:column;gap:16px;border-right:1px solid var(--line);background:rgba(5,12,9,.72);backdrop-filter:blur(20px)}
 .brand{display:flex;gap:12px;align-items:center;padding:2px 10px 10px}.brand b,.tb{font-weight:800;letter-spacing:.03em;font-size:17px;display:block}.amp{background:var(--resin);-webkit-background-clip:text;background-clip:text;color:transparent;margin:0 2px}
-.brand small{display:block;font-size:10px;letter-spacing:.22em;color:var(--dim)}
+.brand small{display:block;width:0;min-width:100%;white-space:nowrap;font-size:9.5px;letter-spacing:.08em;text-align:justify;text-align-last:justify;color:var(--dim);margin-top:2px}
 #nav{display:flex;flex-direction:column;gap:2px;flex:1;overflow:auto}.ngrp{font-size:10.5px;letter-spacing:.18em;color:var(--dim);padding:14px 14px 6px;font-weight:600}
 .nb{display:flex;align-items:center;gap:13px;padding:11px 14px;border-radius:999px;border:0;background:none;cursor:pointer;color:var(--mute);font-weight:500;text-align:left;transition:.18s}
 .nb:hover{color:var(--ink);background:rgba(255,255,255,.05)}.nb.on{color:var(--ink);background:rgba(20,229,124,.13);font-weight:700}.nb.on svg{color:var(--g1)}
