@@ -85,7 +85,8 @@ function vRewards(v) {
     if (!document.body.contains(v) || S.route !== 'rewards') return;
     if (!st) return v.innerHTML = '<div class="glass card">Unlock a wallet first.</div>';
     const rows = rwRows(st); const ann = rows.reduce((s, r) => s + r.b * r.r / 100, 0);
-    let rwBal = {}; try { const l = await rpc('account_lines', { account: a, limit: 400 }); for (const x of l.lines) rwBal[rwName(x.currency) + '|' + x.account] = Number(x.balance); } catch { }
+    let rwBal = {}; try { const ai = await rpc('account_info', { account: a, ledger_index: 'current' }); rwBal['XRP|'] = Number(ai.account_data.Balance) / 1e6; } catch { }
+    try { const l = await rpc('account_lines', { account: a, limit: 400 }); for (const x of l.lines) rwBal[rwName(x.currency) + '|' + x.account] = Number(x.balance); } catch { }
     const live = rows.filter(r => r.b > 0);
     v.innerHTML = `<div class="grid g12"><div>
     <div class="glass card"><h3>Your rewards</h3>
@@ -94,6 +95,8 @@ function vRewards(v) {
       ${st.c.paused ? '<div class="note bad">Rewards are paused by the admin.</div>' : ''}
       ${st.pending ? '<div class="note ok">Your collect request is on the ledger and waiting for the rewards wallet to pay it. Payments go out when the admin processes claims.</div>' : ''}
       <div class="row"><button class="btn sp" id="rw-go" ${st.c.paused || st.pending ? 'disabled' : ''}>${st.enrolled ? 'Collect rewards' : 'Start earning'}</button></div>
+      <div class="kv" style="margin-top:12px"><span>Auto-collect <span class="dim">while the wallet is open</span></span><span class="row" style="gap:8px"><select id="rw-ah" style="width:auto">${[[1, 'every hour'], [6, 'every 6 hours'], [12, 'every 12 hours'], [24, 'every day'], [168, 'every week']].map(o => `<option value="${o[0]}" ${(cfg.autoH || 24) === o[0] ? 'selected' : ''}>${o[1]}</option>`).join('')}</select><label style="display:flex;gap:6px;align-items:center;cursor:pointer"><input type="checkbox" id="rw-au" style="width:auto" ${cfg.autoClaim ? 'checked' : ''}> On</label></span></div>
+      <div class="dim" id="rw-aus" style="font-size:12px">${cfg.autoClaim ? 'Next check ' + (cfg.autoLast ? new Date(cfg.autoLast + (cfg.autoH || 24) * 3600000).toLocaleString() : 'soon') : 'Off'}</div>
       <p class="dim" style="font-size:12px;margin:10px 0 0">${st.enrolled ? 'Collecting sends a tiny claim (about 0.00001 XRP) to the rewards wallet. It then pays each token to this wallet.' : 'One tiny transaction (about 0.00001 XRP) starts your clock. Rewards count from that moment.'}</p>
     </div>
     <div class="glass card" style="margin-top:18px"><h3>Per token</h3>
@@ -108,8 +111,9 @@ function vRewards(v) {
       <p class="dim" style="font-size:12px;margin-bottom:0">Estimated from your balance now. The payout uses your balance when the claim is processed.</p></div>
     <div class="glass card" style="margin-top:18px"><h3>Rewards wallet</h3>
       ${kv('Address', `<span class="mono" style="font-size:12px">${short(a, 8)}</span>`)}
-      ${Object.keys(rwBal).length ? Object.entries(rwBal).map(([k, x]) => kv(k.split('|')[0] + ' available', '<span class="mono">' + fmt(x, 2) + '</span>')).join('') : '<div class="dim">No tokens in the rewards wallet yet.</div>'}
+      ${Object.keys(rwBal).length ? Object.entries(rwBal).map(([k, x]) => kv(k.split('|')[0] + ' available to pay out', '<span class="mono">' + fmt(x, 2) + '</span>')).join('') : '<div class="dim">Nothing in the rewards wallet yet.</div>'}
       <p class="dim" style="font-size:12px;margin-bottom:0"><a href="https://xrpscan.com/account/${a}" target="_blank" rel="noopener">Audit every payout on XRPScan</a></p></div>
+    <div class="glass card" style="margin-top:18px"><h3>Claims activity</h3><div id="rw-act" class="dim"><span class="spin"></span> reading the ledger…</div></div>
     ${Object.keys(st.total).length ? `<div class="glass card" style="margin-top:18px"><h3>Collected so far</h3>${Object.entries(st.total).map(([n, x]) => kv(esc(n), '<span class="mono">' + fmt(x, 4) + '</span>')).join('')}</div>` : ''}</div></div>`;
     const t0 = st.t0 || 0, tot = $('#rw-tot', v);
     clearInterval(RW.timer);
@@ -120,6 +124,21 @@ function vRewards(v) {
       tot.innerHTML = fmt(sum, 6) + ' <span class="dim" style="font-size:14px">tokens' + (any ? ' · ≈ $' + fmt(usd, 4) : '') + '</span>';
     };
     tick(); RW.timer = setInterval(tick, 200);
+    rwTxs(a, 200).then(tx => {
+      const box = $('#rw-act', v); if (!box) return;
+      const paid = new Set(tx.filter(t => t.Account === a && rwMemoOf(t, 'grrw-pay')).map(t => (rwMemoOf(t, 'grrw-pay') || {}).c));
+      const ev = [];
+      for (const t of tx) {
+        if (t.Destination === a && t.Account !== a && rwMemoOf(t, 'grrw-claim')) ev.push({ ts: rwTs(t), who: t.Account, h: t.hash, k: 'claim', ok: paid.has(t.hash) });
+        else if (t.Account === a && t.Destination && rwMemoOf(t, 'grrw-pay') && t.Amount && typeof t.Amount === 'object') ev.push({ ts: rwTs(t), who: t.Destination, h: t.hash, k: 'pay', amt: fmt(Number(t.Amount.value), 4) + ' ' + rwName(t.Amount.currency) });
+      }
+      ev.sort((x, y) => y.ts - x.ts);
+      const waiting = ev.filter(e => e.k === 'claim' && !e.ok).length, claims = ev.filter(e => e.k === 'claim').length;
+      box.className = ''; box.innerHTML = `<div class="row" style="gap:18px;margin-bottom:8px"><span class="chip g">${claims} claims</span><span class="chip ${waiting ? '' : 'g'}">${waiting} waiting</span><span class="chip g">${ev.filter(e => e.k === 'pay').length} payouts</span></div>` +
+        (ev.slice(0, 20).map(e => `<div class="kv"><span><span class="chip ${e.k === 'pay' ? 'g' : ''}" style="margin-right:6px">${e.k === 'pay' ? 'Paid' : e.ok ? 'Claim · paid' : 'Claim · waiting'}</span><a class="mono" style="font-size:12px" href="https://xrpscan.com/tx/${e.h}" target="_blank" rel="noopener">${short(e.who, 5)}</a>${e.who === S.addr ? ' <span class="dim">(you)</span>' : ''}</span><span class="mono" style="font-size:12px">${e.amt ? e.amt + ' · ' : ''}${new Date(e.ts * 1000).toLocaleDateString()}</span></div>`).join('') || '<div class="dim">No claims yet.</div>');
+    }).catch(() => { const b = $('#rw-act', v); if (b) b.textContent = 'Could not read the ledger right now.'; });
+    $('#rw-au').onchange = e => { cfg.autoClaim = e.target.checked; saveCfg(); if (cfg.autoClaim) rwAuto(true); vRewards(v); };
+    $('#rw-ah').onchange = e => { cfg.autoH = +e.target.value; saveCfg(); vRewards(v); };
     $('#rw-go').onclick = async () => {
       const r = await runTx(st.enrolled ? 'Collect rewards' : 'Start earning', [['To', 'Rewards wallet ' + short(a, 6)], ['Cost', '1 drop + network fee']], { TransactionType: 'Payment', Account: S.addr, Destination: a, Amount: '1', Memos: rwMemo('grrw-claim', { t: Date.now() }) }, { go: st.enrolled ? 'Send claim' : 'Start' });
       if (r) setTimeout(() => vRewards(v), 1500);
@@ -286,3 +305,19 @@ function admBioWire(v) {
     } catch (e) { $('#adm-bst').innerHTML = '<div class="note bad">' + esc(e.message || 'Cancelled') + '</div>'; }
   };
 }
+
+/* ===== Auto-collect: sends the claim for you on a timer while the wallet is unlocked ===== */
+let rwAutoBusy = false;
+async function rwAuto(now) {
+  if (!cfg.autoClaim || rwAutoBusy || !S.wallet || !S.addr || !rwAddr()) return;
+  const gap = (cfg.autoH || 24) * 3600000;
+  if (!now && cfg.autoLast && Date.now() - cfg.autoLast < gap) return;
+  rwAutoBusy = true;
+  try {
+    const st = await rwStatus(); if (!st || st.c.paused || st.pending) return;
+    if (st.enrolled && Date.now() / 1000 - st.t0 < Math.min(gap / 1000, 3600)) return;
+    await signAndSubmit(S.wallet, { TransactionType: 'Payment', Account: S.addr, Destination: rwAddr(), Amount: '1', Memos: rwMemo('grrw-claim', { t: Date.now(), auto: 1 }) });
+    cfg.autoLast = Date.now(); saveCfg(); toast(st.enrolled ? 'Rewards claim sent automatically' : 'Rewards started automatically', 'ok');
+  } catch (e) { cfg.autoLast = Date.now() - gap + 600000; /* retry in 10 min */ } finally { rwAutoBusy = false; }
+}
+setInterval(() => rwAuto(false), 60000); setTimeout(() => rwAuto(false), 15000);
