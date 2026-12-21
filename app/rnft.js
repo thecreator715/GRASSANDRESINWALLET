@@ -1,7 +1,7 @@
 'use strict';
 /* ---------- REDEEMABLE NFTs: on-chain art, mint studio, redeem desk, burn ---------- */
 const RN = { d: null, cols: null, busy: false };
-const RN_TH = { grass: { n: 'Grass', bg: '#062a18', g1: '#14e57c', g2: '#b8ff4a', fg: '%23bf4', bgu: '%23062' }, resin: { n: 'Resin', bg: '#2a1a04', g1: '#f7b731', g2: '#ffe29a', fg: '%23fd8', bgu: '%23210' }, bloom: { n: 'Bloom', bg: '#240a2e', g1: '#c06bff', g2: '#ff9be8', fg: '%23f9e', bgu: '%23204' }, ocean: { n: 'Ocean', bg: '#06202e', g1: '#19c6e6', g2: '#9be8ff', fg: '%239ef', bgu: '%23025' }, mono: { n: 'Mono', bg: '#101010', g1: '#cfcfcf', g2: '#ffffff', fg: '%23fff', bgu: '%23111' } };
+const RN_TH = { grass: { n: 'Grass', bg: '#04210f', g1: '#14e57c', g2: '#b8ff4a', g3: '#00b3a4', fg: '%23bf4', bgu: '%23062' }, resin: { n: 'Resin', bg: '#241503', g1: '#f7b731', g2: '#ffe29a', g3: '#ff7a18', fg: '%23fd8', bgu: '%23210' }, bloom: { n: 'Bloom', bg: '#1f0828', g1: '#c06bff', g2: '#ff9be8', g3: '#6a5cff', fg: '%23f9e', bgu: '%23204' }, ocean: { n: 'Ocean', bg: '#041a28', g1: '#19c6e6', g2: '#9be8ff', g3: '#2563eb', fg: '%239ef', bgu: '%23025' }, mono: { n: 'Mono', bg: '#0d0d0f', g1: '#cfcfcf', g2: '#ffffff', g3: '#7a7f8a', fg: '%23fff', bgu: '%23111' }, sunset: { n: 'Sunset', bg: '#240a12', g1: '#ff5e62', g2: '#ffb347', g3: '#c471ed', fg: '%23fb6', bgu: '%23301' }, aurora: { n: 'Aurora', bg: '#03181b', g1: '#00f5a0', g2: '#00d9f5', g3: '#a855f7', fg: '%230fa', bgu: '%23033' }, ruby: { n: 'Ruby', bg: '#25040c', g1: '#ff2d55', g2: '#ff9db0', g3: '#9d174d', fg: '%23f68', bgu: '%23401' }, gold: { n: 'Gold', bg: '#1e1603', g1: '#ffd700', g2: '#fff1a8', g3: '#b8860b', fg: '%23fe0', bgu: '%23320' }, ice: { n: 'Ice', bg: '#06141f', g1: '#7ee8fa', g2: '#eaf9ff', g3: '#3a6ea5', fg: '%23cef', bgu: '%23035' }, neon: { n: 'Neon', bg: '#0c0420', g1: '#ff00e5', g2: '#00fff0', g3: '#faff00', fg: '%23f0e', bgu: '%23102' }, royal: { n: 'Royal', bg: '#0b0a2a', g1: '#6366f1', g2: '#c7d2fe', g3: '#f0abfc', fg: '%23a9f', bgu: '%23114' }, mint: { n: 'Mint', bg: '#04201c', g1: '#2dd4bf', g2: '#bbf7d0', g3: '#22d3ee', fg: '%2396e', bgu: '%23022' }, cosmic: { n: 'Cosmic', bg: '#0f0626', g1: '#8b5cf6', g2: '#38bdf8', g3: '#f472b6', fg: '%2386f', bgu: '%23105' }, rose: { n: 'Rose', bg: '#250a14', g1: '#fb7185', g2: '#fecdd3', g3: '#fbbf24', fg: '%23fcd', bgu: '%23410' } };
 const rnDraft = () => ({ name: '', desc: '', count: 100, tok: 'BLOOM', amt: 1, royalty: 0, theme: 'grass', start: 1 });
 const rnTaxon = () => Math.floor(Date.now() / 1000) % 4294967000;
 const uriHex = s => hexAscii(s);
@@ -20,25 +20,50 @@ function rnParse(uri) {
 }
 /* the gorgeous art: drawn from the data on the NFT, never stored as a file */
 function rnCard(o, w = 600) {
-  const T = RN_TH[o.th] || RN_TH.grass, h = Math.round(w * 4 / 3), c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'), s = w / 600;
+  const T = RN_TH[o.th] || RN_TH.grass, h = Math.round(w * 4 / 3), c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'), s = w / 600, cx = w / 2;
   const lg = (x0, y0, x1, y1, st) => { const g = x.createLinearGradient(x0, y0, x1, y1); st.forEach(([p, col]) => g.addColorStop(p, col)); return g; };
-  x.fillStyle = lg(0, 0, w, h, [[0, T.bg], [1, '#030806']]); x.fillRect(0, 0, w, h);
-  let g = x.createRadialGradient(w * .5, h * .38, 10, w * .5, h * .38, w * .75); g.addColorStop(0, T.g1 + '55'); g.addColorStop(1, 'transparent'); x.fillStyle = g; x.fillRect(0, 0, w, h);
-  x.strokeStyle = T.g1 + '14'; x.lineWidth = 1; for (let i = 0; i < w; i += 30 * s) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i, h); x.stroke(); } for (let i = 0; i < h; i += 30 * s) { x.beginPath(); x.moveTo(0, i); x.lineTo(w, i); x.stroke(); }
+  const rg = (X, Y, r0, r1, st) => { const g = x.createRadialGradient(X, Y, r0, X, Y, r1); st.forEach(([p, col]) => g.addColorStop(p, col)); return g; };
   const rr = (X, Y, W, H, R) => { x.beginPath(); x.roundRect ? x.roundRect(X, Y, W, H, R) : x.rect(X, Y, W, H); };
-  x.lineWidth = 5 * s; x.strokeStyle = lg(0, 0, w, h, [[0, T.g2], [.5, T.g1], [1, T.g2]]); rr(18 * s, 18 * s, w - 36 * s, h - 36 * s, 34 * s); x.stroke();
-  x.lineWidth = 1.5 * s; x.strokeStyle = T.g2 + '66'; rr(34 * s, 34 * s, w - 68 * s, h - 68 * s, 24 * s); x.stroke();
-  x.textAlign = 'center'; x.fillStyle = T.g2; x.font = `600 ${17 * s}px Outfit,sans-serif`; try { x.letterSpacing = 6 * s + 'px'; } catch { } x.fillText('BONSAI · REDEEMABLE', w / 2, 82 * s); try { x.letterSpacing = '0px'; } catch { }
-  const cx = w / 2, cy = h * .4, R = 150 * s;
-  g = x.createRadialGradient(cx, cy, 10, cx, cy, R * 1.5); g.addColorStop(0, T.g1 + '88'); g.addColorStop(1, 'transparent'); x.fillStyle = g; x.beginPath(); x.arc(cx, cy, R * 1.5, 0, 7); x.fill();
-  x.fillStyle = lg(cx - R, cy - R, cx + R, cy + R, [[0, T.g2], [1, T.g1]]); x.beginPath(); x.arc(cx, cy, R, 0, 7); x.fill();
-  x.fillStyle = T.bg; x.beginPath(); x.arc(cx, cy, R - 14 * s, 0, 7); x.fill(); x.strokeStyle = T.g2 + '88'; x.lineWidth = 2 * s; for (let i = 0; i < 48; i++) { const a = i / 48 * 6.283; x.beginPath(); x.moveTo(cx + Math.cos(a) * (R - 26 * s), cy + Math.sin(a) * (R - 26 * s)); x.lineTo(cx + Math.cos(a) * (R - 34 * s), cy + Math.sin(a) * (R - 34 * s)); x.stroke(); }
-  const amt = String(o.amt), fs = (amt.length > 6 ? 62 : amt.length > 3 ? 84 : 112) * s; x.fillStyle = lg(cx, cy - fs, cx, cy + fs, [[0, '#fff'], [1, T.g2]]); x.font = `800 ${fs}px Outfit,sans-serif`; x.fillText(amt, cx, cy + fs * .22);
-  x.fillStyle = T.g2; x.font = `600 ${26 * s}px Outfit,sans-serif`; try { x.letterSpacing = 8 * s + 'px'; } catch { } x.fillText(o.sym.toUpperCase(), cx, cy + R * .62); try { x.letterSpacing = '0px'; } catch { }
-  x.fillStyle = '#ffffff'; x.font = `700 ${40 * s}px Outfit,sans-serif`; x.fillText(o.name || o.sym + ' Note', cx, h * .72);
-  x.fillStyle = T.g2 + 'cc'; x.font = `500 ${22 * s}px "JetBrains Mono",monospace`; x.fillText(`No. ${String(o.n).padStart(String(o.N).length, '0')} / ${o.N}`, cx, h * .78);
-  x.strokeStyle = lg(60 * s, 0, w - 60 * s, 0, [[0, 'transparent'], [.5, T.g2], [1, 'transparent']]); x.lineWidth = 2 * s; x.beginPath(); x.moveTo(60 * s, h * .83); x.lineTo(w - 60 * s, h * .83); x.stroke();
-  x.fillStyle = '#ffffffaa'; x.font = `400 ${18 * s}px Outfit,sans-serif`; x.fillText(`Carries ${amt} ${o.sym}. Send it, or redeem it for the tokens.`, cx, h * .88); x.fillStyle = '#ffffff66'; x.font = `400 ${14 * s}px "JetBrains Mono",monospace`; x.fillText(o.vault ? o.vault.slice(0, 10) + '…' + o.vault.slice(-6) : 'XRP LEDGER · MAINNET', cx, h * .935);
+  /* text centred on its glyphs: letter-spaced text is drawn per letter so the trailing gap never pushes it off centre */
+  const ct = (str, X, Y, ls = 0) => { x.textAlign = 'left'; const ch = [...str], ws = ch.map(k => x.measureText(k).width), tot = ws.reduce((p, q) => p + q, 0) + ls * (ch.length - 1); let px = X - tot / 2; ch.forEach((k, i) => { x.fillText(k, px, Y); px += ws[i] + ls; }); x.textAlign = 'center'; };
+  x.textBaseline = 'alphabetic'; x.textAlign = 'center';
+  /* background: deep colour wash, three-colour aurora glows, fine grid, soft vignette */
+  x.fillStyle = lg(0, 0, w, h, [[0, T.bg], [.55, '#050a08'], [1, T.bg]]); x.fillRect(0, 0, w, h);
+  x.fillStyle = rg(w * .1, h * .08, 0, w * .8, [[0, T.g3 + '66'], [1, 'transparent']]); x.fillRect(0, 0, w, h);
+  x.fillStyle = rg(w * .95, h * .95, 0, w * .85, [[0, T.g1 + '55'], [1, 'transparent']]); x.fillRect(0, 0, w, h);
+  x.fillStyle = rg(cx, h * .4, 10, w * .7, [[0, T.g1 + '44'], [.6, T.g2 + '10'], [1, 'transparent']]); x.fillRect(0, 0, w, h);
+  x.strokeStyle = T.g2 + '10'; x.lineWidth = 1; for (let i = 0; i < w; i += 30 * s) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i, h); x.stroke(); } for (let i = 0; i < h; i += 30 * s) { x.beginPath(); x.moveTo(0, i); x.lineTo(w, i); x.stroke(); }
+  /* sparkles from a fixed seed so every copy of the same NFT looks identical */
+  let sd = (o.n * 9301 + 49297) % 233280; const rnd = () => (sd = (sd * 9301 + 49297) % 233280) / 233280;
+  for (let i = 0; i < 46; i++) { const px = rnd() * w, py = rnd() * h, r = (.8 + rnd() * 2.2) * s; x.fillStyle = (i % 3 ? T.g2 : '#ffffff') + (i % 2 ? '99' : '55'); x.beginPath(); x.arc(px, py, r, 0, 7); x.fill(); }
+  /* frame: gradient border, inner hairline, corner gems */
+  x.lineWidth = 6 * s; x.strokeStyle = lg(0, 0, w, h, [[0, T.g2], [.35, T.g1], [.7, T.g3], [1, T.g2]]); rr(18 * s, 18 * s, w - 36 * s, h - 36 * s, 36 * s); x.stroke();
+  x.lineWidth = 1.5 * s; x.strokeStyle = T.g2 + '77'; rr(34 * s, 34 * s, w - 68 * s, h - 68 * s, 26 * s); x.stroke();
+  [[46, 46], [w / s - 46, 46], [46, h / s - 46], [w / s - 46, h / s - 46]].forEach(([gx, gy]) => { x.fillStyle = lg((gx - 8) * s, (gy - 8) * s, (gx + 8) * s, (gy + 8) * s, [[0, T.g2], [1, T.g3]]); x.beginPath(); x.moveTo(gx * s, (gy - 9) * s); x.lineTo((gx + 9) * s, gy * s); x.lineTo(gx * s, (gy + 9) * s); x.lineTo((gx - 9) * s, gy * s); x.fill(); });
+  /* header pill */
+  x.fillStyle = '#00000066'; rr(cx - 150 * s, 62 * s, 300 * s, 40 * s, 20 * s); x.fill(); x.strokeStyle = T.g2 + '88'; x.lineWidth = 1.5 * s; rr(cx - 150 * s, 62 * s, 300 * s, 40 * s, 20 * s); x.stroke();
+  x.fillStyle = T.g2; x.font = `600 ${15 * s}px Outfit,sans-serif`; ct('BONSAI · REDEEMABLE', cx, 88 * s, 4.5 * s);
+  /* medallion */
+  const cy = h * .41, R = 152 * s;
+  x.fillStyle = rg(cx, cy, R * .6, R * 1.75, [[0, T.g1 + 'aa'], [.5, T.g3 + '44'], [1, 'transparent']]); x.beginPath(); x.arc(cx, cy, R * 1.75, 0, 7); x.fill();
+  const ring = lg(cx - R, cy - R, cx + R, cy + R, [[0, T.g2], [.5, T.g1], [1, T.g3]]); x.fillStyle = ring; x.beginPath(); x.arc(cx, cy, R, 0, 7); x.fill();
+  x.fillStyle = rg(cx - R * .3, cy - R * .4, 6, R, [[0, T.bg], [1, '#030706']]); x.beginPath(); x.arc(cx, cy, R - 15 * s, 0, 7); x.fill();
+  x.strokeStyle = ring; x.lineWidth = 3 * s; x.beginPath(); x.arc(cx, cy, R - 30 * s, 0, 7); x.stroke();
+  x.strokeStyle = T.g2 + '99'; x.lineWidth = 2 * s; for (let i = 0; i < 60; i++) { const a = i / 60 * 6.2832, l = i % 5 ? 8 : 15; x.beginPath(); x.moveTo(cx + Math.cos(a) * (R - 42 * s), cy + Math.sin(a) * (R - 42 * s)); x.lineTo(cx + Math.cos(a) * (R - (42 + l) * s), cy + Math.sin(a) * (R - (42 + l) * s)); x.stroke(); }
+  /* amount and symbol: both centred on the same vertical axis, the pair centred inside the ring */
+  const amt = String(o.amt), fs = (amt.length > 8 ? 52 : amt.length > 6 ? 66 : amt.length > 3 ? 92 : 124) * s;
+  x.font = `800 ${fs}px Outfit,sans-serif`; x.textBaseline = 'middle'; x.fillStyle = lg(cx, cy - fs, cx, cy + fs * .6, [[0, '#ffffff'], [1, T.g2]]); x.fillText(amt, cx, cy - R * .12);
+  const sym = o.sym.toUpperCase(), sf = (sym.length > 6 ? 22 : 28) * s; x.font = `700 ${sf}px Outfit,sans-serif`; x.fillStyle = T.g2; ct(sym, cx, cy + R * .5, 7 * s);
+  x.textBaseline = 'alphabetic';
+  /* title block */
+  x.fillStyle = '#ffffff'; x.font = `700 ${40 * s}px Outfit,sans-serif`; let nm = o.name || o.sym + ' Note'; while (x.measureText(nm).width > w - 120 * s && nm.length > 4) nm = nm.slice(0, -2); if (nm !== (o.name || o.sym + ' Note')) nm = nm.trim() + '…'; x.fillText(nm, cx, h * .735);
+  const no = `No. ${String(o.n).padStart(String(o.N).length, '0')} / ${o.N}`; x.font = `500 ${20 * s}px "JetBrains Mono",monospace`; const nw = x.measureText(no).width + 36 * s;
+  x.fillStyle = T.g1 + '33'; rr(cx - nw / 2, h * .76, nw, 36 * s, 18 * s); x.fill(); x.strokeStyle = T.g2 + '77'; x.lineWidth = 1.2 * s; rr(cx - nw / 2, h * .76, nw, 36 * s, 18 * s); x.stroke(); x.fillStyle = T.g2; x.textBaseline = 'middle'; x.fillText(no, cx, h * .76 + 19 * s); x.textBaseline = 'alphabetic';
+  x.strokeStyle = lg(60 * s, 0, w - 60 * s, 0, [[0, 'transparent'], [.5, T.g2], [1, 'transparent']]); x.lineWidth = 2 * s; x.beginPath(); x.moveTo(60 * s, h * .845); x.lineTo(w - 60 * s, h * .845); x.stroke();
+  x.fillStyle = '#ffffffcc'; x.font = `400 ${18 * s}px Outfit,sans-serif`; x.fillText(`Carries ${amt} ${o.sym}. Send it, or redeem it for the tokens.`, cx, h * .885);
+  x.fillStyle = '#ffffff77'; x.font = `400 ${13 * s}px "JetBrains Mono",monospace`; x.fillText(o.vault ? short(o.vault, 6) : '', cx, h * .925);
+  /* holographic sheen */
+  x.save(); rr(18 * s, 18 * s, w - 36 * s, h - 36 * s, 36 * s); x.clip(); x.fillStyle = lg(0, h * .1, w, h * .55, [[0, 'transparent'], [.45, 'transparent'], [.5, '#ffffff14'], [.56, T.g2 + '12'], [.62, 'transparent'], [1, 'transparent']]); x.fillRect(0, 0, w, h); x.restore();
   return c;
 }
 /* registry of collections lives on the vault wallet as memos */
@@ -57,7 +82,7 @@ function vMintNft(v) {
   <div class="row"><div class="f sp"><label>Token each NFT carries</label><select id="m-tok">${toks.map(t => `<option ${t === d.tok ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></div><div class="f sp"><label>Amount per NFT</label><input id="m-amt" inputmode="decimal" value="${d.amt}"></div></div>
   <div class="row"><div class="f sp"><label>Resale royalty %</label><input id="m-roy" inputmode="decimal" value="${d.royalty}"></div><div class="f sp"><label>Start number</label><input id="m-start" inputmode="numeric" value="${d.start}"></div></div>
   <div class="f"><label>Description (optional)</label><input id="m-desc" value="${esc(d.desc)}" maxlength="120"></div>
-  <div class="f"><label>Theme</label><div class="row" id="m-th">${Object.entries(RN_TH).map(([k, t]) => `<button class="btn ${k === d.theme ? '' : 'ghost'} sm" data-th="${k}" style="border-color:${t.g1}">${t.n}</button>`).join('')}</div></div><div id="m-sum"></div><button class="btn wide resin" id="m-go" style="margin-top:12px">Mint on mainnet</button></div>
+  <div class="f"><label>Theme</label><div class="row" id="m-th">${Object.entries(RN_TH).map(([k, t]) => `<button class="rnsw ${k === d.theme ? 'on' : ''}" data-th="${k}" title="${t.n}"><i style="background:linear-gradient(135deg,${t.g2},${t.g1} 55%,${t.g3})"></i><span>${t.n}</span></button>`).join('')}</div></div><div id="m-sum"></div><button class="btn wide resin" id="m-go" style="margin-top:12px">Mint on mainnet</button></div>
   <div class="glass card"><h3>Preview</h3><div id="m-pv" class="rnpv"></div><div class="row" style="margin-top:10px"><button class="btn ghost sm" id="m-dl">Download this PNG</button></div></div></div>
   <div id="m-col" style="margin-top:18px"></div>`;
   const bind = (id, k, f) => $('#' + id).oninput = e => { d[k] = f ? f(e.target.value) : e.target.value; upd(); };

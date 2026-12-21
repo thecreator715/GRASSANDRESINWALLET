@@ -263,9 +263,12 @@ async function loadThirdPx() {
   await Promise.all([work(), work(), work(), work()]);
 }
 async function loadXrpUsd() {
+  /* the ledger itself is the first source: RLUSD is a USD stablecoin, so the XRP/RLUSD pool (then its order book) is the dollar price of XRP */
+  const RL = { currency: '524C555344000000000000000000000000000000', issuer: 'rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De' };
+  try { const amm = await ammInfo({ cur: 'XRP' }, { cur: 'RLUSD', hex: RL.currency, issuer: RL.issuer }); if (amm) { const p = parsePool(amm); const px = p.r.RLUSD / p.r.XRP; if (px > 0 && isFinite(px) && p.r.XRP > 500) { S.xrpUsd = px; S.usdSrc = 'XRPL XRP/RLUSD pool'; return; } } } catch { }
+  try { const r = await rpc('book_offers', { taker_gets: RL, taker_pays: { currency: 'XRP' }, limit: 2 }); const o = (r.offers || [])[0]; if (o) { const g = Number(o.TakerGets.value), pd = Number(o.TakerPays) / 1e6; if (g > 0 && pd > 0) { S.xrpUsd = g / pd; S.usdSrc = 'XRPL order book'; return; } } } catch { }
   try { const j = await getJSON('https://api.coingecko.com/api/v3/simple/price?ids=ripple&vs_currencies=usd'); if (j.ripple?.usd) { S.xrpUsd = j.ripple.usd; S.usdSrc = 'CoinGecko'; return; } } catch { }
   try { const j = await getJSON('https://www.bitstamp.net/api/v2/ticker/xrpusd/'); if (Number(j.last) > 0) { S.xrpUsd = Number(j.last); S.usdSrc = 'Bitstamp'; return; } } catch { }
-  try { const amm = await ammInfo({ cur: 'XRP' }, { cur: 'RLUSD', hex: '524C555344000000000000000000000000000000', issuer: 'rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De' }); if (amm) { const p = parsePool(amm); S.xrpUsd = p.r.RLUSD / p.r.XRP; S.usdSrc = 'XRP/RLUSD pool'; } } catch { }
 }
 function autoIssuers() {
   for (const n of ['GRASS', 'RESIN']) {
