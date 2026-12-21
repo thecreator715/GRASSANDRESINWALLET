@@ -1,23 +1,41 @@
 /* ---------- NFT COLLECTIONS / MARKETPLACE ---------- */
 const COL = { sel: null, item: null, items: {}, offers: {}, loading: {}, lim: 24, filter: 'all', sort: 'serial', q: '' };
-const COL_DEFAULT = [{ name: 'Lyrian Labs ALIENZ', issuer: 'rBUeXPAQd7PTwXpiGzPXH4Rvatx4Y3vfCZ', slug: 'd3d22-lyrian-labs-alienz', fee: 5 }];
+const COL_DEFAULT = [{ name: 'Lyrian Labs ALIENZ', issuer: 'rBUeXPAQd7PTwXpiGzPXH4Rvatx4Y3vfCZ', slug: 'd3d22-lyrian-labs-alienz', fee: 5, feat: '000813886FE5282C42A754B30F3823B45DE98A40F564F7C34038B85504EB7C92' }];
 const colList = () => { cfg.collections = Array.isArray(cfg.collections) ? cfg.collections : []; return COL_DEFAULT.concat(cfg.collections.filter(c => !COL_DEFAULT.some(d => d.issuer === c.issuer))); };
 const colHexBytes = h => Uint8Array.from(h.match(/../g).map(x => parseInt(x, 16)));
 const idIssuer = id => { try { return xrpl.encodeAccountID(colHexBytes(id.slice(8, 48))); } catch { return null; } };
 const offerPrice = o => typeof o.amount === 'string' ? { xrp: Number(o.amount) / 1e6, txt: fmt(Number(o.amount) / 1e6, 4) + ' XRP' } : { xrp: null, txt: fmt(Number(o.amount.value), 4) + ' ' + (o.amount.currency.length > 3 ? hexToStr(o.amount.currency).replace(/\0/g, '') : o.amount.currency) };
+async function colRpc(method, params) {
+  if (!netMode) await detectNet();
+  if (netMode === 'none') throw new Error('No connection to the XRP Ledger yet. Allow the app to run commands, then press Refresh.');
+  const errs = [];
+  for (const url of NODES) for (const ver of [1, 2]) {
+    try {
+      const body = { method, params: [Object.assign(ver === 1 ? { api_version: 1 } : {}, params)] };
+      const j = netMode === 'fetch' ? await viaFetch(url, body) : await viaCurl(url, body), r = j.result || j;
+      if (r.status === 'error') { errs.push(`${url.replace(/^https?:\/\//, '').replace(/[:/].*$/, '')}: ${r.error_message || r.error}`); continue; }
+      return r;
+    } catch (e) { errs.push(`${url.replace(/^https?:\/\//, '').replace(/[:/].*$/, '')}: ${e.message}`); }
+  }
+  throw new Error([...new Set(errs)].slice(0, 4).join(' | '));
+}
 async function colLoad(c) {
   if (COL.items[c.issuer] || COL.loading[c.issuer]) return; COL.loading[c.issuer] = true; const out = []; let marker;
   try {
-    for (let i = 0; i < 30; i++) {
-      const r = await rpc('nfts_by_issuer', Object.assign({ issuer: c.issuer, limit: 400 }, marker ? { marker } : {})); out.push(...(r.nfts || [])); marker = r.marker; if (!marker) break;
+    for (let i = 0; i < 60; i++) {
+      const r = await colRpc('nfts_by_issuer', Object.assign({ issuer: c.issuer, limit: 100 }, marker ? { marker } : {})); out.push(...(r.nfts || [])); marker = r.marker; if (!marker) break;
     }
+    if (!out.length) throw new Error('The ledger returned no NFTs for this issuer');
     COL.items[c.issuer] = out;
-  } catch (e) { COL.err = e.message || 'Could not read the collection'; COL.items[c.issuer] = null; }
+  } catch (e) {
+    COL.err = e.message || 'Could not read the collection';
+    if (c.feat) { try { const r = await colRpc('nft_info', { nft_id: c.feat }); if (r && r.nft_id) { COL.items[c.issuer] = [r]; COL.err = 'Only the featured item loaded: ' + COL.err; } } catch { } }
+    if (!COL.items[c.issuer]) { COL.items[c.issuer] = null; setTimeout(() => { if (COL.items[c.issuer] === null) delete COL.items[c.issuer]; }, 20000); } }
   COL.loading[c.issuer] = false; if (S.route === 'collections' && !COL.item) { COL.sel === c.issuer ? colPaint() : vCollections($('#view')); }
-  if (out.length) colOffers(c, out);
+  if (COL.items[c.issuer] && COL.items[c.issuer].length) colOffers(c, COL.items[c.issuer]);
 }
 async function colOffers(c, list) {
-  const q = list.slice(), worker = async () => { while (q.length) { const n = q.shift(); if (COL.offers[n.nft_id]) continue; try { const r = await rpc('nft_sell_offers', { nft_id: n.nft_id, ledger_index: 'validated' }); COL.offers[n.nft_id] = r.offers || []; } catch { COL.offers[n.nft_id] = []; } if (COL.sel === c.issuer && !COL.item) colPaint(); } };
+  const q = list.slice(), worker = async () => { while (q.length) { const n = q.shift(); if (COL.offers[n.nft_id]) continue; try { const r = await colRpc('nft_sell_offers', { nft_id: n.nft_id, ledger_index: 'validated' }); COL.offers[n.nft_id] = r.offers || []; } catch { COL.offers[n.nft_id] = []; } if (COL.sel === c.issuer && !COL.item) colPaint(); } };
   await Promise.all(Array.from({ length: 3 }, worker)); if (S.route === 'collections' && !COL.item) colPaint();
 }
 const bestOffer = id => { const o = (COL.offers[id] || []).map(x => ({ x, p: offerPrice(x) })).filter(a => a.p.xrp != null).sort((a, b) => a.p.xrp - b.p.xrp)[0]; return o; };
@@ -51,10 +69,10 @@ let colT=0;
 function colPaint() { clearTimeout(colT); colT = setTimeout(colPaintNow, 250); }
 function colPaintNow() {
   const cur = colList().find(c => c.issuer === COL.sel), g = $('#col-grid'); if (!cur || !g) return;
-  const items = COL.items[cur.issuer], st = colStats(cur), sb = $('#col-stats');
+  const items = COL.items[cur.issuer], st = colStats(cur), sb = $('#col-stats'); if (items && COL.err && /featured/.test(COL.err)) sb.insertAdjacentHTML('afterend', '');
   sb.innerHTML = [['Items', st.n || '—'], ['Owners', st.holders || '—'], ['Floor', st.floor != null ? fmt(st.floor, 2) + ' XRP' : '—'], ['Listed', st.n ? `${st.listed} / ${st.n}` : '—'], ['Royalty', (cur.fee != null ? cur.fee : '—') + (cur.fee != null ? '%' : '')], ['Market scan', st.n ? Math.round(st.scanned / st.n * 100) + '%' : '—']].map(([a, b]) => `<div class="stat"><small>${a}</small><b>${b}</b></div>`).join('');
   if (COL.loading[cur.issuer]) { g.innerHTML = '<p class="dim">Reading the collection from the ledger…</p>'; return; }
-  if (!items) { g.innerHTML = `<p class="dim">Could not read this collection (${esc(COL.err || 'no live connection')}). Collections load in the installed app with a live ledger connection.</p>`; return; }
+  if (!items) { g.innerHTML = `<p class="dim">Could not read this collection.<br><span class="mono" style="font-size:11.5px;word-break:break-all">${esc(COL.err || 'no live connection')}</span></p><button class="btn ghost sm" id="col-retry">Try again</button>`; const rb = $('#col-retry'); if (rb) rb.onclick = () => { delete COL.items[cur.issuer]; COL.err = ''; colLoad(cur); colPaint(); }; return; }
   let l = items.slice(); const q = COL.q.trim().toLowerCase();
   if (q) l = l.filter(n => String(n.nft_serial).includes(q) || (n.owner || '').toLowerCase().includes(q));
   if (COL.filter === 'listed') l = l.filter(n => bestOffer(n.nft_id)); if (COL.filter === 'mine') l = l.filter(n => n.owner === S.addr);
@@ -67,7 +85,7 @@ function colPaintNow() {
 }
 const colNftObj = n => ({ NFTokenID: n.nft_id, URI: n.uri });
 async function colUri(n) {
-  if (n.uri) return; try { const r = await rpc('nft_info', { nft_id: n.nft_id }); if (r && r.uri) n.uri = r.uri; } catch { }
+  if (n.uri) return; try { const r = await colRpc('nft_info', { nft_id: n.nft_id }); if (r && r.uri) n.uri = r.uri; } catch { }
 }
 function colThumb(src, cb) {
   const im = new Image(); im.onload = () => { try { const s = Math.min(1, 280 / Math.max(im.width, im.height, 1)), cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(im.width * s)); cv.height = Math.max(1, Math.round(im.height * s)); cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); cb(cv.toDataURL('image/jpeg', .8)); } catch { cb(null); } };
@@ -106,7 +124,7 @@ function colItem(v) {
     <div class="glass card"><h3>Sell offers (${offers.length})</h3>${offers.length ? offers.map(o => `<div class="wkr"><span class="mono">${short(o.owner, 5)}</span><b>${esc(offerPrice(o).txt)}</b></div>`).join('') : '<p class="dim">No open sell offers.</p>'}</div></div></div></div>`;
   $('#ci-back', v).onclick = () => { COL.item = null; vCollections(v); };
   const img = $('#ci-img', v); colUri(n).then(() => loadNft(colNftObj(n))).then(() => { const cc = nftCache[n.nft_id]; if (cc.img) img.innerHTML = `<img src="${cc.img}" alt="" style="width:100%;border-radius:inherit">`; else img.innerHTML = `<p class="dim" style="padding:20px">${esc(cc.err || 'Image loads in the installed app')}</p>`; if (cc.meta && !meta.name && !n._m) { n._m = 1; colItem(v); } });
-  if (!COL.offers[n.nft_id]) rpc('nft_sell_offers', { nft_id: n.nft_id, ledger_index: 'validated' }).then(r => { COL.offers[n.nft_id] = r.offers || []; if (COL.item === n) colItem(v); }).catch(() => { COL.offers[n.nft_id] = []; });
+  if (!COL.offers[n.nft_id]) colRpc('nft_sell_offers', { nft_id: n.nft_id, ledger_index: 'validated' }).then(r => { COL.offers[n.nft_id] = r.offers || []; if (COL.item === n) colItem(v); }).catch(() => { COL.offers[n.nft_id] = []; });
   const buy = $('#ci-buy', v); if (buy) buy.onclick = () => runTx('Buy NFT', [['Item', esc(meta.name || '#' + n.nft_serial)], ['Price', esc(best.p.txt)], ['Seller', `<span class="mono">${short(best.x.owner, 6)}</span>`], ['Reserve', 'A new NFT page may reserve 0.2 XRP']], { TransactionType: 'NFTokenAcceptOffer', Account: S.addr, NFTokenSellOffer: best.x.nft_offer_index }, { go: 'Buy NFT', after: () => { COL.items = {}; COL.offers = {}; COL.item = null; return ''; } });
 }
 function colAdd() {
