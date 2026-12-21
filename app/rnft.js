@@ -51,10 +51,10 @@ function rnCard(o, w = 600) {
   const ring = lg(cx - R, cy - R, cx + R, cy + R, [[0, T.g2], [.5, T.g1], [1, T.g3]]); x.fillStyle = ring; x.beginPath(); x.arc(cx, cy, R, 0, 7); x.fill();
   x.fillStyle = rg(cx - R * .3, cy - R * .4, 6, R, [[0, T.bg], [1, '#030706']]); x.beginPath(); x.arc(cx, cy, R - 15 * s, 0, 7); x.fill();
   x.strokeStyle = ring; x.lineWidth = 3 * s; x.beginPath(); x.arc(cx, cy, R - 30 * s, 0, 7); x.stroke();
-  x.strokeStyle = T.g2 + '99'; x.lineWidth = 2 * s; for (let i = 0; i < 60; i++) { const a = i / 60 * 6.2832, l = i % 5 ? 8 : 15; if (Math.sin(a) > .38) continue; x.beginPath(); x.moveTo(cx + Math.cos(a) * (R - 42 * s), cy + Math.sin(a) * (R - 42 * s)); x.lineTo(cx + Math.cos(a) * (R - (42 + l) * s), cy + Math.sin(a) * (R - (42 + l) * s)); x.stroke(); }
+  x.strokeStyle = T.g2 + '99'; x.lineWidth = 2 * s; for (let i = 0; i < 60; i++) { const a = i / 60 * 6.2832, l = i % 5 ? 6 : 11; if (Math.sin(a) > .38) continue; x.beginPath(); x.moveTo(cx + Math.cos(a) * (R - 38 * s), cy + Math.sin(a) * (R - 38 * s)); x.lineTo(cx + Math.cos(a) * (R - (38 + l) * s), cy + Math.sin(a) * (R - (38 + l) * s)); x.stroke(); }
   /* amount and symbol: both centred on the same vertical axis, the pair centred inside the ring */
   const amt = String(o.amt); let fs = (amt.length > 8 ? 52 : amt.length > 6 ? 66 : amt.length > 3 ? 92 : 124) * s;
-  x.font = `800 ${fs}px Outfit,sans-serif`; while (x.measureText(amt).width > 168 * s && fs > 20 * s) { fs *= .94; x.font = `800 ${fs}px Outfit,sans-serif`; } x.textBaseline = 'middle'; x.fillStyle = lg(cx, cy - fs, cx, cy + fs * .6, [[0, '#ffffff'], [1, T.g2]]); x.fillText(amt, cx, cy - R * .2);
+  x.font = `800 ${fs}px Outfit,sans-serif`; while (x.measureText(amt).width > 128 * s && fs > 20 * s) { fs *= .94; x.font = `800 ${fs}px Outfit,sans-serif`; } x.textBaseline = 'middle'; x.fillStyle = lg(cx, cy - fs, cx, cy + fs * .6, [[0, '#ffffff'], [1, T.g2]]); x.fillText(amt, cx, cy - R * .2);
   const sym = (o.sb || o.sym).toUpperCase(), sf = (sym.length > 6 ? 22 : 28) * s; x.font = `700 ${sf}px Outfit,sans-serif`; x.fillStyle = T.g2; ct(sym, cx, cy + R * .42, 7 * s);
   x.textBaseline = 'alphabetic';
   /* title block */
