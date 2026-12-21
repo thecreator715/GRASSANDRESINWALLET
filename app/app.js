@@ -2,6 +2,8 @@
 /* GRASS & RESIN wallet - app shell, gate, data sync, dashboard, send, receive, activity, backup, settings */
 const S = { wallet: null, addr: null, funded: false, xrp: 0, owner: 0, lines: [], tx: [], pools: {}, xrpUsd: null, usdSrc: '', reserve: { base: 1, inc: 0.2 }, route: 'dashboard', lastSync: 0, syncing: false, last: Date.now() };
 const ICON = {
+  rewards: '<path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.3 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z"/>',
+  admin: '<path d="M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
   bot: '<rect x="4" y="8" width="16" height="11" rx="3"/><path d="M12 4v4M9 13h.01M15 13h.01M9 16.5h6"/>',
   wallet: '<rect x="3" y="6" width="18" height="14" rx="3"/><path d="M3 10h18M16 15h2"/><path d="M6 6l9-3 1 3"/>',
   collections: '<rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/>',
@@ -15,7 +17,7 @@ const ICON = {
 const ROUTES = [
   ['dashboard', 'Home', 'Portfolio, analytics and activity', 'WALLET'], ['assets', 'Assets', 'Your tokens and the live markets', 'WALLET'], ['send', 'Send', 'Send XRP, GRASS, RESIN or any token', 'WALLET'], ['receive', 'Receive', 'Your address, QR code and trust lines', 'WALLET'],
   ['pools', 'Swap & Earn', 'Swap tokens and earn fees as a liquidity provider', 'TRADE'], ['collections', 'NFT Collections', 'Browse and buy collections from the XRP Ledger', 'TRADE'], ['nfts', 'My NFTs', 'Your NFTs with images, details, send and receive', 'TRADE'], ['airdrop', 'Airdropper', 'Send tokens to many wallets in one run', 'TRADE'],
-  ['wallet', 'Wallet', 'Your address, QR, balances, security and connected wallets', 'WALLET'], ['portfolio', 'Portfolio', 'All connected wallets: charts, holdings and token details', 'WALLET'], ['bot', 'Trading Bot', 'Arbitrage and mean reversion across every AMM pair', 'TRADE'], ['about', 'About', 'The Grass Menagerie, the $GRASS token and how to start', 'WALLET'], ['whitepaper', '$GRASS Whitepaper', 'Reward-first token design, epochs, burns and disclosures', 'WALLET'], ['activity', 'Activity', 'Every transaction on this wallet', 'ACCOUNT'], ['backup', 'Backup & Keys', 'Seed phrase and seed QR code', 'ACCOUNT'], ['settings', 'Settings', 'Token issuers, contacts, security and network', 'ACCOUNT'], ['asset', 'Asset', '', null]
+  ['wallet', 'Wallet', 'Your address, QR, balances, security and connected wallets', 'WALLET'], ['rewards', 'Rewards', 'Earn 25% a year on every platform token and collect it', 'WALLET'], ['admin', 'Admin', 'Rewards wallet, platform tokens and claims', 'ADMIN'], ['portfolio', 'Portfolio', 'All connected wallets: charts, holdings and token details', 'WALLET'], ['bot', 'Trading Bot', 'Arbitrage and mean reversion across every AMM pair', 'TRADE'], ['about', 'About', 'The Grass Menagerie, the $GRASS token and how to start', 'WALLET'], ['whitepaper', '$GRASS Whitepaper', 'Reward-first token design, epochs, burns and disclosures', 'WALLET'], ['activity', 'Activity', 'Every transaction on this wallet', 'ACCOUNT'], ['backup', 'Backup & Keys', 'Seed phrase and seed QR code', 'ACCOUNT'], ['settings', 'Settings', 'Token issuers, contacts, security and network', 'ACCOUNT'], ['asset', 'Asset', '', null]
 ];
 const svgI = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICON[k]}</svg>`;
 
@@ -186,7 +188,7 @@ function go(r) {
   closeModal(); render(); window.scrollTo({ top: 0 });
 }
 function render() {
-  const v = $('#view'); const fn = { dashboard: vDash, assets: vAssets, asset: vAsset, send: vSend, receive: vReceive, nfts: vNfts, collections: vCollections, pools: vPools, airdrop: vAirdrop, portfolio: vPortfolio, bot: vBot, wallet: vWallet, about: vAbout, whitepaper: vWhitepaper, activity: vActivity, backup: vBackup, settings: vSettings }[S.route];
+  const v = $('#view'); const fn = { dashboard: vDash, assets: vAssets, asset: vAsset, send: vSend, receive: vReceive, nfts: vNfts, collections: vCollections, pools: vPools, airdrop: vAirdrop, portfolio: vPortfolio, bot: vBot, wallet: vWallet, rewards: vRewards, admin: vAdmin, about: vAbout, whitepaper: vWhitepaper, activity: vActivity, backup: vBackup, settings: vSettings }[S.route];
   renderBanner(); try { fn(v); } catch (e) { v.innerHTML = `<div class="note bad">Something went wrong drawing this page: ${esc(e.message)}</div>`; console.error(e); }
 }
 function renderBanner() {
@@ -444,3 +446,5 @@ boot();
     v.append(c); installButton($('#st-inst', c));
   };
 })();
+
+(() => { const o = loadAll; loadAll = async function () { try { await rwBoot(); } catch { } return o.apply(this, arguments); }; })();
