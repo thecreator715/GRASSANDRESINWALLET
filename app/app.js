@@ -248,8 +248,23 @@ async function loadPools() {
     for (let t = 0; t < 3; t++) { try { const amm = await ammInfo(A(x), A(y)); S.pools[k] = amm ? parsePool(amm, A(x), A(y)) : null; S.poolErr = null; break; } catch (e) { S.poolErr = (e && (e.message || e.code)) || 'request failed'; if (t < 2) await new Promise(r => setTimeout(r, 900 * (t + 1))); } }
   }));
 }
+/* price every other token in the wallet in XRP: AMM pool first, order book as a fallback */
+async function loadThirdPx() {
+  S.tpx = S.tpx || {};
+  const ls = S.lines.filter(l => { const n = curName(l.currency); return n !== 'LP' && !TOK.includes(n) && Number(l.balance) > 0; }).slice(0, 40);
+  let i = 0;
+  const work = async () => { while (i < ls.length) { const l = ls[i++], key = l.account + '.' + l.currency, tok = { currency: l.currency, issuer: l.account };
+    try {
+      let px = null;
+      try { const r = await rpc('amm_info', { asset: { currency: 'XRP' }, asset2: tok }); const am = r.amm; if (am) { const x = parseAmt(am.amount), y = parseAmt(am.amount2); const xr = x.cur === 'XRP' ? x : y, tk = x.cur === 'XRP' ? y : x; if (Number(tk.value) > 0) px = Number(xr.value) / Number(tk.value); } } catch (e) { if (!/actNotFound|ammNotFound|not found/i.test((e.code || '') + e.message)) throw e; }
+      if (px == null) { const r = await rpc('book_offers', { taker_gets: tok, taker_pays: { currency: 'XRP' }, limit: 3 }); const o = (r.offers || [])[0]; if (o) { const g = typeof o.TakerGets === 'object' ? Number(o.TakerGets.value) : Number(o.TakerGets) / 1e6, p = typeof o.TakerPays === 'object' ? Number(o.TakerPays.value) : Number(o.TakerPays) / 1e6; if (g > 0) px = p / g; } }
+      if (px != null && isFinite(px)) S.tpx[key] = px;
+    } catch { } } };
+  await Promise.all([work(), work(), work(), work()]);
+}
 async function loadXrpUsd() {
   try { const j = await getJSON('https://api.coingecko.com/api/v3/simple/price?ids=ripple&vs_currencies=usd'); if (j.ripple?.usd) { S.xrpUsd = j.ripple.usd; S.usdSrc = 'CoinGecko'; return; } } catch { }
+  try { const j = await getJSON('https://www.bitstamp.net/api/v2/ticker/xrpusd/'); if (Number(j.last) > 0) { S.xrpUsd = Number(j.last); S.usdSrc = 'Bitstamp'; return; } } catch { }
   try { const amm = await ammInfo({ cur: 'XRP' }, { cur: 'RLUSD', hex: '524C555344000000000000000000000000000000', issuer: 'rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De' }); if (amm) { const p = parsePool(amm); S.xrpUsd = p.r.RLUSD / p.r.XRP; S.usdSrc = 'XRP/RLUSD pool'; } } catch { }
 }
 function autoIssuers() {
@@ -274,7 +289,7 @@ async function loadAll() {
     if (lines.status === 'fulfilled') S.lines = lines.value; else if (!S.funded) S.lines = [];
     if (tx.status === 'fulfilled') S.tx = tx.value.transactions; else if (!S.funded) S.tx = [];
     const vl = si.status === 'fulfilled' && si.value.info.validated_ledger; if (vl) { S.reserve = { base: vl.reserve_base_xrp, inc: vl.reserve_inc_xrp }; S.seq = vl.seq; }
-    autoIssuers(); await Promise.all([loadPools(), loadXrpUsd()]);
+    autoIssuers(); await Promise.all([loadPools(), loadXrpUsd(), loadThirdPx()]);
     S.lastSync = Date.now(); $('#netdot').className = 'dot on'; $('#netlbl').textContent = 'Mainnet · ' + (netMode === 'curl' ? 'app link' : 'live');
   } catch (e) { $('#netdot').className = 'dot off'; $('#netlbl').textContent = 'Sync error'; toast(e.message, 'bad'); }
   finally { S.syncing = false; renderBanner(); if (!$('#modal').hidden && !['dashboard', 'activity'].includes(S.route)) { } else if (!document.activeElement || !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) render(); }
@@ -303,7 +318,7 @@ function portfolio() {
   const rows = []; const add = (name, amount, px, extra = {}) => rows.push(Object.assign({ name, amount, px, val: px != null ? amount * px : null }, extra));
   add('XRP', S.xrp, 1);
   for (const n of ['RLUSD', ...TOK.filter(t => t !== 'RLUSD')]) add(n, bal(A(n)), pxXRP(n));
-  for (const l of S.lines) { const n = curName(l.currency); if (n === 'LP' || TOK.includes(n)) continue; if (Number(l.balance) > 0) add(n, Number(l.balance), n === 'RLUSD' ? pxXRP('RLUSD') : null, { other: true, issuer: l.account }); }
+  for (const l of S.lines) { const n = curName(l.currency); if (n === 'LP' || TOK.includes(n)) continue; if (Number(l.balance) > 0) add(n, Number(l.balance), n === 'RLUSD' ? pxXRP('RLUSD') : (S.tpx && S.tpx[l.account + '.' + l.currency]) || null, { other: true, issuer: l.account }); }
   const lps = [];
   for (const [k, p] of Object.entries(S.pools)) {
     if (!p) continue; const mine = lpBal(p); if (mine <= 0) continue; const sh = mine / Number(p.lp.value);
