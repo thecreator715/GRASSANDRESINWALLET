@@ -212,7 +212,7 @@ function checklist() {
   const acted = parseAll().some(t => t.type === 'OfferCreate' || /^AMM/.test(t.type));
   const it = [['Activate your wallet', 'Send at least ' + S.reserve.base + ' XRP to your address', S.funded, 'receive'], ['Add the GRASS trust line', 'So you can hold GRASS', lines('GRASS'), 'receive'], ['Add the RESIN trust line', 'So you can hold RESIN', lines('RESIN'), 'receive'], ['Back up your seed', 'Write it down or save the seed QR', !!cfg.backedUp, 'backup'], ['Make your first swap or deposit', 'Trade or earn fees in a pool', acted, 'pools']];
   const done = it.filter(x => x[2]).length; if (done === it.length) return '';
-  return `<div class="glass card" style="margin-bottom:16px"><h3>Get started <span class="chip a">${done} / ${it.length}</span></h3><div class="pbar" style="margin:-4px 0 8px"><i style="width:${done / it.length * 100}%"></i></div>${it.map(([t, s, ok, r]) => `<div class="check ${ok ? 'done' : ''}" ${ok ? '' : `data-go="${r}" style="cursor:pointer"`}><span class="ck">${ok ? '✓' : ''}</span><div class="sp"><b>${t}</b><div class="dim" style="font-size:12px">${s}</div></div>${ok ? '' : '<span class="dim">›</span>'}</div>`).join('')}</div>`;
+  return `<div class="glass card chkc" style="margin-bottom:16px"><h3>Get started <span class="chip a">${done} / ${it.length}</span></h3><div class="pbar" style="margin:-4px 0 8px"><i style="width:${done / it.length * 100}%"></i></div>${it.map(([t, s, ok, r]) => `<div class="check ${ok ? 'done' : ''}" ${ok ? '' : `data-go="${r}" style="cursor:pointer"`}><span class="ck">${ok ? '✓' : ''}</span><div class="sp"><b>${t}</b><div class="dim" style="font-size:12px">${s}</div></div>${ok ? '' : '<span class="dim">›</span>'}</div>`).join('')}</div>`;
 }
 
 /* ---------- HOME ---------- */
@@ -224,7 +224,7 @@ function vDash(v) {
   const cur = px ? tv * px : tv, baseTxt = S.funded || tv ? dispV(cur) : '$0.00';
   const tk = ['XRP', 'GRASS', 'RESIN', 'RLUSD'].map(n => { const p = pxXRP(n); return `<span class="tki"><b>${n}</b> ${p != null ? (px ? usd(p * px) : fmt(p, 5) + ' XRP') : '—'} <em data-tk="${n}"></em></span>`; }).join('<i class="tkd">◆</i>') + `<i class="tkd">◆</i><span class="tki"><b>LEDGER</b> ${S.seq ? '#' + S.seq.toLocaleString() : '—'}</span><i class="tkd">◆</i><span class="tki"><b>POOLS</b> ${Object.values(S.pools).filter(Boolean).length}</span><i class="tkd">◆</i>`;
   const others = { rows: P.rows.filter(r => !['XRP', 'GRASS', 'RESIN', 'RLUSD'].includes(r.name)), lps: P.lps };
-  v.innerHTML = `
+  v.innerHTML = `<div class="dashfit">
   <div class="ticker"><div class="tkr">${tk}${tk}</div></div>
   <div class="grid g12" style="align-items:start">
    <div>
@@ -235,7 +235,7 @@ function vDash(v) {
       <div class="chartbox" id="pc"><div class="skel" style="position:absolute;inset:20px 4px"></div></div>${quickActions('dock')}${rangeTabs(D.rg)}
     </div>
     ${coinCards(P)}
-    ${others.rows.length || others.lps.length ? `<div class="glass card"><h3>Other holdings <button class="btn ghost sm" data-go="assets">See all</button></h3>${assetRows(others)}</div>` : `<div style="text-align:center;margin:-2px 0 6px"><button class="btn ghost sm" data-go="assets">All assets &amp; markets ›</button></div>`}
+    ${others.rows.length || others.lps.length ? `<div class="glass card"><h3>Other holdings <button class="btn ghost sm" data-go="assets">See all</button></h3>${assetRows(others)}</div>` : `<div class="allbtn" style="text-align:center;margin:-2px 0 6px"><button class="btn ghost sm" data-go="assets">All assets &amp; markets ›</button></div>`}
    </div>
    <div class="grid" style="gap:16px">
     <div class="glass card"><h3>Allocation</h3>${parts.length ? `<div class="donutwrap"><div class="dring">${donut(parts)}<div class="dc"><small>TOTAL</small><b>${dispV(cur)}</b></div></div><div class="legend">${parts.map(p => `<div class="lg1"><i style="background:${p.c}"></i><span class="sp">${esc(p.n)}</span><b>${(p.v / tv * 100).toFixed(1)}%</b></div>`).join('')}</div></div>` : '<p class="dim" style="margin:0">Nothing priced yet. Fund the wallet and add trust lines for GRASS and RESIN.</p>'}</div>
@@ -244,7 +244,7 @@ function vDash(v) {
     <div class="glass card"><h3>Recent activity <button class="btn ghost sm" data-go="activity">See all</button></h3>${activityRows(pars.slice(0, 3))}</div>
     ${checklist()}
    </div>
-  </div>`;
+  </div></div>`;
   loadStats(); bindActions(v); bindAssetRows(v); $('#addrchip').onclick = () => copy(S.addr, 'Address copied');
   $$('.rng button', v).forEach(b => b.onclick = () => { D.rg = b.dataset.rg; vDash(v); });
   const box = $('#pc'), rg = D.rg;
@@ -315,7 +315,7 @@ document.addEventListener('click', e => { if (e.target.closest('a,button')) retu
 
 /* ---------- more sheet (mobile) ---------- */
 function openMore() {
-  const items = [['portfolio', 'Portfolio'], ['bot', 'Trading Bot'], ['send', 'Send'], ['receive', 'Receive'], ['airdrop', 'Airdrop'], ['activity', 'Activity'], ['backup', 'Backup'], ['settings', 'Settings']];
+  const items = [['portfolio', 'Portfolio'], ['bot', 'Trading Bot'], ['about', 'About'], ['whitepaper', 'Whitepaper'], ['send', 'Send'], ['receive', 'Receive'], ['airdrop', 'Airdrop'], ['activity', 'Activity'], ['backup', 'Backup'], ['settings', 'Settings']];
   openModal(`<h2>More</h2><div class="morelist">${items.map(([id, l]) => `<button data-m="${id}">${svgI(id)}${l}</button>`).join('')}</div><div class="row" style="margin-top:14px"><button class="btn ghost sp" id="mo-lock">Lock wallet</button><button class="btn ghost sp" id="mo-x">Close</button></div>`);
   $$('[data-m]', $('#modal')).forEach(b => b.onclick = () => { closeModal(); go(b.dataset.m); });
   $('#mo-x').onclick = closeModal; $('#mo-lock').onclick = () => { closeModal(); lock(); };
