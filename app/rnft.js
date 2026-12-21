@@ -2,7 +2,7 @@
 /* ---------- REDEEMABLE NFTs: on-chain art, mint studio, redeem desk, burn ---------- */
 const RN = { d: null, cols: null, busy: false };
 const RN_TH = { grass: { n: 'Grass', bg: '#04210f', g1: '#14e57c', g2: '#b8ff4a', g3: '#00b3a4', fg: '%23bf4', bgu: '%23062' }, resin: { n: 'Resin', bg: '#241503', g1: '#f7b731', g2: '#ffe29a', g3: '#ff7a18', fg: '%23fd8', bgu: '%23210' }, bloom: { n: 'Bloom', bg: '#1f0828', g1: '#c06bff', g2: '#ff9be8', g3: '#6a5cff', fg: '%23f9e', bgu: '%23204' }, ocean: { n: 'Ocean', bg: '#041a28', g1: '#19c6e6', g2: '#9be8ff', g3: '#2563eb', fg: '%239ef', bgu: '%23025' }, mono: { n: 'Mono', bg: '#0d0d0f', g1: '#cfcfcf', g2: '#ffffff', g3: '#7a7f8a', fg: '%23fff', bgu: '%23111' }, sunset: { n: 'Sunset', bg: '#240a12', g1: '#ff5e62', g2: '#ffb347', g3: '#c471ed', fg: '%23fb6', bgu: '%23301' }, aurora: { n: 'Aurora', bg: '#03181b', g1: '#00f5a0', g2: '#00d9f5', g3: '#a855f7', fg: '%230fa', bgu: '%23033' }, ruby: { n: 'Ruby', bg: '#25040c', g1: '#ff2d55', g2: '#ff9db0', g3: '#9d174d', fg: '%23f68', bgu: '%23401' }, gold: { n: 'Gold', bg: '#1e1603', g1: '#ffd700', g2: '#fff1a8', g3: '#b8860b', fg: '%23fe0', bgu: '%23320' }, ice: { n: 'Ice', bg: '#06141f', g1: '#7ee8fa', g2: '#eaf9ff', g3: '#3a6ea5', fg: '%23cef', bgu: '%23035' }, neon: { n: 'Neon', bg: '#0c0420', g1: '#ff00e5', g2: '#00fff0', g3: '#faff00', fg: '%23f0e', bgu: '%23102' }, royal: { n: 'Royal', bg: '#0b0a2a', g1: '#6366f1', g2: '#c7d2fe', g3: '#f0abfc', fg: '%23a9f', bgu: '%23114' }, mint: { n: 'Mint', bg: '#04201c', g1: '#2dd4bf', g2: '#bbf7d0', g3: '#22d3ee', fg: '%2396e', bgu: '%23022' }, cosmic: { n: 'Cosmic', bg: '#0f0626', g1: '#8b5cf6', g2: '#38bdf8', g3: '#f472b6', fg: '%2386f', bgu: '%23105' }, rose: { n: 'Rose', bg: '#250a14', g1: '#fb7185', g2: '#fecdd3', g3: '#fbbf24', fg: '%23fcd', bgu: '%23410' } };
-const rnDraft = () => ({ name: '', desc: '', count: 100, tok: 'BLOOM', amt: 1, royalty: 0, theme: 'grass', start: 1, hd: 'LYRIAN LABS', sb: '', ln: '', ft: 'grassandresin.com' });
+const rnDraft = () => ({ name: '', desc: '', count: 100, tok: 'BLOOM', amt: 1, royalty: 0, theme: 'grass', start: 1, hd: 'LYRIAN LABS', sb: '', ln: '', ft: 'grassandresin.com', lst: 'yes', pr: '', pt: '' });
 const rnTaxon = () => Math.floor(Date.now() / 1000) % 4294967000;
 const uriHex = s => hexAscii(s);
 function rnUri(th, sym, amt, n, N) {
@@ -89,11 +89,14 @@ function vMintNft(v) {
   <div class="f"><label>Line under the title (claim text)</label><input id="m-ln" value="${esc(d.ln)}" maxlength="60" placeholder="Claim a random seed pack. Redeem it at the desk."></div>
   <div class="f"><label>Website at the bottom (also the QR code link)</label><input id="m-ft" value="${esc(d.ft)}" maxlength="40" placeholder="grassandresin.com"></div>
   <div class="f"><label>Description (optional)</label><input id="m-desc" value="${esc(d.desc)}" maxlength="120"></div>
+  <div class="row"><div class="f sp"><label>List each NFT for sale on the XRPL market</label><select id="m-lst"><option value="yes" ${d.lst === 'yes' ? 'selected' : ''}>Yes, list every NFT</option><option value="no" ${d.lst === 'no' ? 'selected' : ''}>No, keep them in my wallet</option></select></div><div class="f sp"><label>Price each (blank = the amount it carries)</label><input id="m-pr" inputmode="decimal" value="${esc(d.pr)}" placeholder="${esc(numStr(d.amt))}"></div><div class="f sp"><label>Paid in</label><select id="m-pt"><option value="">${esc(d.tok)} (same token)</option>${toks.filter(t => t !== d.tok).map(t => `<option ${t === d.pt ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></div></div>
+  <div class="note ok" style="font-size:12px">A buyer connects their wallet and pays the price (for example 1 BLOOM) to receive an NFT that carries 1 BLOOM. They need a trust line for the token.</div>
   <div class="f"><label>Theme</label><div class="row" id="m-th">${Object.entries(RN_TH).map(([k, t]) => `<button class="rnsw ${k === d.theme ? 'on' : ''}" data-th="${k}" title="${t.n}"><i style="background:linear-gradient(135deg,${t.g2},${t.g1} 55%,${t.g3})"></i><span>${t.n}</span></button>`).join('')}</div></div><div id="m-sum"></div><button class="btn wide resin" id="m-go" style="margin-top:12px">Mint on mainnet</button></div>
   <div class="glass card"><h3>Preview</h3><div id="m-pv" class="rnpv"></div><div class="row" style="margin-top:10px"><button class="btn ghost sm" id="m-dl">Download this PNG</button></div></div></div>
   <div id="m-col" style="margin-top:18px"></div>`;
   const bind = (id, k, f) => $('#' + id).oninput = e => { d[k] = f ? f(e.target.value) : e.target.value; upd(); };
   bind('m-name', 'name'); bind('m-hd', 'hd'); bind('m-sb', 'sb'); bind('m-ln', 'ln'); bind('m-ft', 'ft'); bind('m-cnt', 'count', x => Math.max(1, Math.min(500, Math.round(Number(x) || 1)))); bind('m-amt', 'amt', x => Number(x) || 0); bind('m-roy', 'royalty', x => Math.max(0, Math.min(50, Number(x) || 0))); bind('m-start', 'start', x => Math.max(0, Math.round(Number(x) || 0))); bind('m-desc', 'desc');
+  $('#m-lst').onchange = e => { d.lst = e.target.value; }; $('#m-pr').oninput = e => { d.pr = e.target.value; }; $('#m-pt').onchange = e => { d.pt = e.target.value; };
   $('#m-tok').onchange = e => { d.tok = e.target.value; upd(); }; $$('[data-th]', v).forEach(b => b.onclick = () => { d.theme = b.dataset.th; vMintNft(v); });
   let pvN = 1; const upd = () => {
     const need = d.count * d.amt, have = d.tok === 'XRP' ? spendable() : bal(tkQA(d.tok)), uri = rnUri(d.theme, d.tok, d.amt, d.start, d.start + d.count - 1);
@@ -122,6 +125,7 @@ function rnMint(d) {
           await signAndSubmit(S.wallet, { TransactionType: 'NFTokenMint', Account: S.addr, NFTokenTaxon: taxon, Flags: 9, TransferFee: Math.round(d.royalty * 1000), URI: uriHex(rnUri(d.theme, d.tok, d.amt, n, N)) }, () => { });
         } catch (e) { openModal(`<h2 style="color:var(--red)">Paused at ${i - 1} of ${d.count}</h2><div class="note bad">${esc(e.message)}</div><div class="row" style="margin-top:12px"><button class="btn ghost sp" id="mm-x">Close</button><button class="btn sp" id="mm-r">Resume</button></div>`); $('#mm-x').onclick = () => { closeModal(); loadAll(); }; $('#mm-r').onclick = () => run(i); return; }
       }
+      if (d.lst === 'yes') { const ok = await rnList(d, taxon); if (ok === false) return; }
       try { await loadAll(); } catch { } RN.cols = null; RN.d = null; N_RESET();
       tkDone(`<h2 class="gt">✓ ${d.count} NFTs minted</h2><div class="note ok">${esc(d.name)} is on mainnet. Each carries ${fmt(d.amt, 6)} ${esc(d.tok)}.</div><p class="mute" style="font-size:13px">Find them in My NFTs. Anyone holding one can redeem it at the redeem desk while this wallet keeps the backing tokens.</p>`); $('#tk-ok').onclick = () => { closeModal(); go('mintnft'); };
     };
@@ -129,6 +133,22 @@ function rnMint(d) {
     try { await signAndSubmit(S.wallet, { TransactionType: 'AccountSet', Account: S.addr, Memos: rwMemo('grrn-col', reg) }, () => { }); } catch (e) { return openModal(`<h2 style="color:var(--red)">Could not start</h2><div class="note bad">${esc(e.message)}</div><button class="btn ghost wide" id="mm-x">Close</button>`), $('#mm-x').onclick = closeModal; }
     run(1);
   };
+}
+
+/* list every NFT of a freshly minted set for sale: price in the carried token (or XRP / another token) */
+async function rnList(d, taxon) {
+  const pt = d.pt || d.tok, pr = Number(d.pr) > 0 ? Number(d.pr) : d.amt, pq = tkQA(pt);
+  const amount = pt === 'XRP' ? String(Math.round(pr * 1e6)) : amountObj(pq, numStr(pr));
+  const nfts = (await rpc('account_nfts', { account: S.addr, limit: 400 }).then(r => r.account_nfts).catch(() => [])).filter(n => { try { return rnTaxonOf(n.NFTokenID) === taxon; } catch { return false; } });
+  const listed = new Set();
+  for (const n of nfts) { try { const r = await rpc('nft_sell_offers', { nft_id: n.NFTokenID, ledger_index: 'validated' }); if ((r.offers || []).some(o => o.owner === S.addr)) listed.add(n.NFTokenID); } catch { } }
+  const todo = nfts.filter(n => !listed.has(n.NFTokenID));
+  for (let i = 0; i < todo.length; i++) {
+    openModal(`<h2>Listing for sale</h2><div class="bar" style="height:10px"><i style="width:${i / todo.length * 100}%"></i></div><p style="font-size:18px;margin:12px 0"><b>${i}</b> of ${todo.length} listed at ${fmt(pr, 6)} ${esc(pt)}</p><p class="dim" style="font-size:12px">Signing locally. Keep this window open.</p>`);
+    try { await signAndSubmit(S.wallet, { TransactionType: 'NFTokenCreateOffer', Account: S.addr, NFTokenID: todo[i].NFTokenID, Amount: amount, Flags: 1 }, () => { }); }
+    catch (e) { return await new Promise(res => { openModal(`<h2 style="color:var(--red)">Listing paused at ${i} of ${todo.length}</h2><div class="note bad">${esc(e.message)}</div><p class="dim" style="font-size:12px">The NFTs are minted. You can retry listing now or skip it.</p><div class="row" style="margin-top:12px"><button class="btn ghost sp" id="ml-x">Skip</button><button class="btn sp" id="ml-r">Retry listing</button></div>`); $('#ml-x').onclick = () => { closeModal(); res(true); }; $('#ml-r').onclick = async () => res(await rnList(d, taxon)); }); }
+  }
+  return true;
 }
 const N_RESET = () => { try { if (typeof N !== 'undefined') N.list = null; } catch { } };
 
