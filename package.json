@@ -1,0 +1,28 @@
+{
+  "name": "grass-and-resin-wallet",
+  "version": "1.0.0",
+  "description": "GRASS & RESIN: self-custody XRPL mainnet wallet with AMM swaps, NFTs, portfolio and Trading Bot",
+  "main": "electron/main.js",
+  "author": "thecreator715",
+  "license": "UNLICENSED",
+  "scripts": {
+    "start": "electron .",
+    "web": "npx --yes serve app -l 8080",
+    "dist:win": "electron-builder --win --publish never",
+    "dist:mac": "electron-builder --mac --publish never",
+    "dist:linux": "electron-builder --linux --publish never"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.thecreator715.grassandresin",
+    "productName": "GRASS and RESIN Wallet",
+    "files": ["electron/**", "app/**", "package.json"],
+    "win": { "target": ["nsis", "portable"] },
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true },
+    "mac": { "target": ["dmg"], "category": "public.app-category.finance" },
+    "linux": { "target": ["AppImage"], "category": "Finance" }
+  }
+}
