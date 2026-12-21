@@ -100,8 +100,8 @@ function swapPanel(el, p, x, y) {
     if (!(dx > 0)) return bad('Enter an amount.'); if (dx > (i === 'XRP' ? spendable() : bal(ai))) return bad('Not enough balance.');
     if (noLine(ao)) return bad(`Add a ${o} trust line first.`);
     const minOut = r.out * (1 - PP.slip / 100);
-    runTx('Confirm swap', [['Pay', `<b>${fmt(dx, 6)} ${i}</b>`], ['Receive at least', `<b>${fmt(minOut, 6)} ${o}</b>`], ['Price impact', (r.impact * 100).toFixed(2) + '%'], ['Pool fee', (p.fee * 100).toFixed(3) + '%'], ['Venue fee', '0%']],
-      { TransactionType: 'OfferCreate', Account: S.addr, TakerGets: amountObj(ai, dx), TakerPays: amountObj(ao, minOut), Flags: 0x000A0000 }, { cls: 'resin', go: 'Swap now', warn: r.impact > 0.05 ? 'High price impact: this trade moves the pool price a lot.' : '' });
+    runTx('Confirm swap', [['Pay', `<b>${fmt(dx, 6)} ${i}</b>`], ['Receive at least', `<b>${fmt(minOut, 6)} ${o}</b>`], ['Rate', `1 ${i} = ${fmt(r.out / dx, 6)} ${o}`], ['Expected to receive', `${fmt(r.out, 6)} ${o}`], ['Price impact', (r.impact * 100).toFixed(2) + '%'], ['Slippage tolerance', PP.slip + '%'], ['Pool', `${i}/${o}`], ['Pool fee', (p.fee * 100).toFixed(3) + '%'], ['Venue fee', '0%']],
+      { TransactionType: 'OfferCreate', Account: S.addr, TakerGets: amountObj(ai, dx), TakerPays: amountObj(ao, minOut), Flags: 0x000A0000 }, { watch: [i, o], cls: 'resin', go: 'Swap now', warn: r.impact > 0.05 ? 'High price impact: this trade moves the pool price a lot.' : '' });
   };
   upd();
 }

@@ -66,13 +66,18 @@ function runTx(title, rows, tx, o = {}) {
     $('#m-no').onclick = () => { closeModal(); resolve(null); };
     $('#m-go').onclick = async () => {
       const names = ['Preparing', 'Signing locally', 'Submitting', 'Waiting for validation'];
-      const draw = cur => `<h2>${esc(title)}</h2><div class="steps">${names.map((n, i) => `<div class="stp ${i < cur ? 'done' : i === cur ? 'on' : ''}">${i < cur ? '✓' : i === cur ? '<span class="spin"></span>' : '○'} ${n}</div>`).join('')}</div>`;
+      const rowsHTML = rows.map(r => kv(r[0], r[1])).join('') + kv('Network fee', '≈ 0.00001 XRP');
+      const draw = cur => `<h2>${esc(title)}</h2><div class="rcp">${rowsHTML}</div><div class="steps">${names.map((n, i) => `<div class="stp ${i < cur ? 'done' : i === cur ? 'on' : ''}">${i < cur ? '✓' : i === cur ? '<span class="spin"></span>' : '○'} ${n}</div>`).join('')}</div>`;
+      const watch = (o.watch || []).filter(n => needIssuer(n)), before = watch.map(n => bal(A(n)));
       openModal(draw(0));
       try {
         const r = await signAndSubmit(S.wallet, tx, st => openModal(draw(Math.max(0, names.indexOf(st)))));
         let extra = ''; if (o.after) { try { extra = await o.after(r) || ''; } catch { } }
-        openModal(`<h2 class="gt">Confirmed on mainnet</h2>${kv('Result', '<span class="chip g">tesSUCCESS</span>')}${kv('Hash', `<span class="mono" style="font-size:12px">${short(r.hash, 10)}</span>`)}${extra}<p><a href="https://xrpscan.com/tx/${r.hash}" target="_blank" rel="noopener">View on XRPScan ↗</a></p><button class="btn wide" id="m-ok">Done</button>`);
-        $('#m-ok').onclick = closeModal; loadAll(); resolve(r);
+        try { await loadAll(); } catch { }
+        const dl = watch.map((n, k) => { const d = bal(A(n)) - before[k]; return Math.abs(d) < 1e-9 ? '' : kv(esc(n) + ' change', `<b class="mono" style="color:${d > 0 ? 'var(--grass)' : '#ff8a8a'}">${d > 0 ? '+' : ''}${fmt(d, 6)}</b>`); }).join('');
+        const fee = r.tx && r.tx.Fee ? fmt(Number(r.tx.Fee) / 1e6, 6) + ' XRP' : '≈ 0.00001 XRP';
+        openModal(`<h2 class="gt">✓ ${esc(title.replace(/^Confirm /, ''))} complete</h2><div class="note ok" style="margin-bottom:10px">Validated on XRPL mainnet</div><div class="rcp">${rows.map(r2 => kv(r2[0], r2[1])).join('')}</div><h4 style="margin:14px 0 4px">Result</h4>${dl}${kv('Status', '<span class="chip g">tesSUCCESS</span>')}${kv('Network fee', fee)}${kv('Hash', `<span class="mono" style="font-size:12px">${short(r.hash, 10)}</span>`)}${extra}<div class="row" style="margin-top:14px"><a class="btn ghost sp" href="https://xrpscan.com/tx/${r.hash}" target="_blank" rel="noopener">View on XRPScan ↗</a><button class="btn sp" id="m-ok">Close</button></div>`);
+        $('#m-ok').onclick = closeModal; resolve(r);
       } catch (e) {
         openModal(`<h2 style="color:var(--red)">Transaction not completed</h2><div class="note bad">${esc(e.message)}</div>${e.hash ? `<p><a href="https://xrpscan.com/tx/${e.hash}" target="_blank" rel="noopener">Check on XRPScan ↗</a></p>` : ''}<button class="btn ghost wide" id="m-ok">Close</button>`);
         $('#m-ok').onclick = closeModal; loadAll(); resolve(null);
@@ -179,7 +184,7 @@ function buildNav() {
   for (const [id, l, , grp] of ROUTES) { if (!grp) continue; if (grp !== g) { g = grp; h += `<div class="ngrp">${grp}</div>`; } h += `<button class="nb" data-r="${id}">${svgI(id)}<span>${l}</span></button>`; }
   $('#nav').innerHTML = h;
   const t = id => `<button class="nb" data-r="${id}">${svgI(id)}<span>${ROUTES.find(r => r[0] === id)[1]}</span></button>`;
-  $('#tabbar').innerHTML = t('dashboard') + t('assets') + `<button class="nb mid" data-r="pools"><span class="fab">${svgI('pools')}</span><span>Swap</span></button>` + t('nfts') + `<button class="nb" id="more-btn">${svgI('more')}<span>More</span></button>`;
+  $('#tabbar').innerHTML = t('dashboard') + t('assets') + `<button class="nb mid" data-r="pools"><span class="fab">${svgI('pools')}</span><span>Swap</span></button>` + t('wallet') + `<button class="nb" id="more-btn">${svgI('more')}<span>More</span></button>`;
   $$('.nb[data-r]').forEach(b => b.onclick = () => go(b.dataset.r)); $('#more-btn').onclick = openMore;
 }
 function go(r) {
@@ -367,6 +372,16 @@ function tlRows() {
   const add = presets.map(p => `<div class="it">${tokIcon(p.n)}<div class="sp"><b>${p.n}</b><div class="dim" style="font-size:12px">${p.iss ? 'No trust line yet' : 'Issuer not set yet'}</div></div>${p.iss ? `<button class="btn sm" data-tl="${p.n}" data-iss="${p.iss}">Add trust line</button>` : '<button class="btn ghost sm" data-go="settings">Set issuer</button>'}</div>`).join('');
   return { act, html: (cur ? `<div class="list">${cur}</div>` : '<p class="dim">No trust lines yet.</p>') + (add ? `<h4 style="margin:18px 0 8px">Add</h4><div class="list">${add}</div>` : '') + `<h4 style="margin:18px 0 8px">Custom token</h4><div class="f"><label>Currency code</label><input id="tl-c" placeholder="e.g. USD or RLUSD" autocapitalize="off" spellcheck="false"></div><div class="f"><label>Issuer address</label><input id="tl-i" class="mono" placeholder="r…" spellcheck="false"></div><div id="tl-err"></div><button class="btn wide" id="tl-add">Add custom trust line</button>` };
 }
+function rcvActivity(v) {
+  const g = v.querySelector('.grid'); if (!g) return; const c = document.createElement('div'); c.className = 'glass card'; c.style.cssText = 'grid-column:1/-1'; c.innerHTML = '<h3>Incoming activity</h3><div id="rc-act" class="dim"><span class="spin"></span> reading the ledger…</div>'; g.append(c);
+  const draw = () => {
+    const box = document.getElementById('rc-act'); if (!box) return;
+    const rows = (S.tx || []).map(t => { const x = t.tx || t; const m = t.meta || {}; if (x.TransactionType !== 'Payment' || x.Destination !== S.addr) return null; const d = typeof m.delivered_amount === 'object' || typeof m.delivered_amount === 'string' ? m.delivered_amount : x.Amount; const isX = typeof d === 'string'; return { from: x.Account, name: isX ? 'XRP' : curName(d.currency), amt: isX ? Number(d) / 1e6 : Number(d.value), ts: (x.date || 0) + 946684800, h: x.hash || t.hash }; }).filter(Boolean);
+    box.className = ''; box.innerHTML = rows.length ? rows.slice(0, 25).map(r => `<div class="kv"><span><b style="color:var(--grass)">+${fmt(r.amt, 6)} ${esc(r.name)}</b> <span class="dim mono" style="font-size:12px">from ${short(r.from, 5)}</span></span><span class="dim" style="font-size:12px">${r.ts > 946684800 ? new Date(r.ts * 1000).toLocaleString() : ''} <a href="https://xrpscan.com/tx/${r.h}" target="_blank" rel="noopener">↗</a></span></div>`).join('') : '<div class="dim">Nothing received yet. Payments to this address show up here after each refresh.</div>';
+  };
+  draw();
+  rpc('account_tx', { account: S.addr, limit: 60, forward: false }).then(r => { S.tx = r.transactions || S.tx; draw(); }).catch(draw);
+}
 function vReceive(v) {
   const T = tlRows();
   v.innerHTML = `<div class="grid g2"><div class="glass card" style="text-align:center"><h3>Your address</h3><div class="qrbox">${qrSVG(S.addr, 240)}</div>
@@ -374,6 +389,7 @@ function vReceive(v) {
   <p class="dim" style="font-size:12px">Only send XRP and XRPL tokens to this address on mainnet.</p></div>
   <div class="glass card"><h3>Trust lines</h3><p class="mute" style="margin-top:0">To receive a token on XRPL, add a trust line to its issuer first. Each one reserves ${S.reserve.inc} XRP. A line can be removed once its balance is 0.</p>${T.html}</div></div>`;
   $('#r-copy').onclick = () => copy(S.addr, 'Address copied');
+  rcvActivity(v);
   $$('[data-go]', v).forEach(b => b.onclick = () => go(b.dataset.go));
   const addTL = (n, cur, iss) => runTx(`Add ${n} trust line`, [['Token', esc(n)], ['Issuer', `<span class="mono" style="font-size:12px">${iss}</span>`], ['Limit', '1,000,000,000'], ['Reserve', `${S.reserve.inc} XRP held while it exists`]], { TransactionType: 'TrustSet', Account: S.addr, LimitAmount: { currency: cur, issuer: iss, value: '1000000000' }, Flags: 0x00020000 });
   $$('[data-tl]', v).forEach(b => b.onclick = () => addTL(b.dataset.tl, curHex(b.dataset.tl), b.dataset.iss));

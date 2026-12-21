@@ -331,7 +331,7 @@ document.addEventListener('click', e => { if (e.target.closest('a,button')) retu
 
 /* ---------- more sheet (mobile) ---------- */
 function openMore() {
-  const items = [['wallet', 'Wallet'], ['portfolio', 'Portfolio'], ['bot', 'Trading Bot'], ['about', 'About'], ['whitepaper', 'Whitepaper'], ['send', 'Send'], ['receive', 'Receive'], ['airdrop', 'Airdrop'], ['activity', 'Activity'], ['backup', 'Backup'], ['settings', 'Settings']];
+  const items = [['nfts', 'My NFTs'], ['collections', 'NFT Collections'], ['rewards', 'Rewards'], ['portfolio', 'Portfolio'], ['bot', 'Trading Bot'], ['about', 'About'], ['whitepaper', 'Whitepaper'], ['send', 'Send'], ['receive', 'Receive'], ['airdrop', 'Airdrop'], ['activity', 'Activity'], ['backup', 'Backup'], ['settings', 'Settings']];
   openModal(`<h2>More</h2><div class="morelist">${items.map(([id, l]) => `<button data-m="${id}">${svgI(id)}${l}</button>`).join('')}</div><div class="row" style="margin-top:14px"><button class="btn ghost sp" id="mo-lock">Lock wallet</button><button class="btn ghost sp" id="mo-x">Close</button></div>`);
   $$('[data-m]', $('#modal')).forEach(b => b.onclick = () => { closeModal(); go(b.dataset.m); });
   $('#mo-x').onclick = closeModal; $('#mo-lock').onclick = () => { closeModal(); lock(); };

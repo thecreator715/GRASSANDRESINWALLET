@@ -169,7 +169,7 @@ function poolAdd(el, p, x, y) {
       const d = $('#ad-sel').value, da = d === x ? ax : ay; if (a1 > (d === 'XRP' ? spendable() : bal(da))) return bad('Not enough balance.');
       tx = { TransactionType: 'AMMDeposit', Account: S.addr, Asset: assetObj(ax), Asset2: assetObj(ay), Amount: amountObj(da, a1), Flags: 0x00080000 }; rows = [['Deposit', `<b>${fmt(a1, 6)} ${d}</b>`]];
     }
-    runTx('Confirm deposit', [...rows, ['Pool', PP.pair], ['Reserve', `${S.reserve.inc} XRP for the LP token trust line`]], tx);
+    runTx('Confirm deposit', [...rows, ['Pool', PP.pair], ['Pool fee', (p.fee * 100).toFixed(3) + '%'], ['Reserve', `${S.reserve.inc} XRP for the LP token trust line`]], tx, { watch: [x, y] });
   };
 }
 function poolRemove(el, p, x, y) {
@@ -183,7 +183,7 @@ function poolRemove(el, p, x, y) {
     const { f, sh } = calc(); const all = f >= 1;
     const tx = { TransactionType: 'AMMWithdraw', Account: S.addr, Asset: assetObj(A(x)), Asset2: assetObj(A(y)), Flags: all ? 0x00020000 : 0x00010000 };
     if (!all) tx.LPTokenIn = { currency: p.lp.currency, issuer: p.lp.issuer, value: numStr(mine * f) };
-    runTx('Confirm withdrawal', [['Withdraw', `<b>${Math.round(f * 100)}%</b> of ${PP.pair}`], ['Receive about', `${fmt(p.r[x] * sh, 6)} ${x} + ${fmt(p.r[y] * sh, 6)} ${y}`]], tx, { cls: 'resin', go: 'Withdraw' });
+    runTx('Confirm withdrawal', [['Withdraw', `<b>${Math.round(f * 100)}%</b> of ${PP.pair}`], ['Receive about', `${fmt(p.r[x] * sh, 6)} ${x} + ${fmt(p.r[y] * sh, 6)} ${y}`], ['Pool', PP.pair], ['Your share removed', (sh * 100).toFixed(4) + '% of the pool']], tx, { watch: [x, y], cls: 'resin', go: 'Withdraw' });
   };
 }
 function poolCreate(pv, x, y) {
@@ -198,7 +198,7 @@ function poolCreate(pv, x, y) {
     if (!(a > 0 && b > 0)) return bad('Enter both amounts.'); if (!(f >= 0 && f <= 1)) return bad('Fee must be between 0 and 1%.');
     if (a > (x === 'XRP' ? spendable() : bal(ax)) || b > (y === 'XRP' ? spendable() : bal(ay))) return bad('Not enough balance.');
     runTx('Create AMM pool', [['Pair', PP.pair], ['Deposit', `<b>${fmt(a, 6)} ${x} + ${fmt(b, 6)} ${y}</b>`], ['Start price', `1 ${x} = ${fmt(b / a, 6)} ${y}`], ['Trading fee', f + '%'], ['Creation fee', `${S.reserve.inc} XRP`]],
-      { TransactionType: 'AMMCreate', Account: S.addr, Amount: amountObj(ax, a), Amount2: amountObj(ay, b), TradingFee: Math.round(f * 1000), Fee: String(Math.round(S.reserve.inc * 1e6)) }, { go: 'Create pool', cls: 'resin' });
+      { TransactionType: 'AMMCreate', Account: S.addr, Amount: amountObj(ax, a), Amount2: amountObj(ay, b), TradingFee: Math.round(f * 1000), Fee: String(Math.round(S.reserve.inc * 1e6)) }, { watch: [x, y], go: 'Create pool', cls: 'resin' });
   };
 }
 
