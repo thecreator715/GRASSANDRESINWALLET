@@ -1,6 +1,6 @@
 'use strict';
 /* NFT helpers: URI decoding, free IPFS gateway image/metadata fetch (installed app only), offer building */
-const GATEWAYS = ['https://ipfs.io/ipfs/', 'https://dweb.link/ipfs/', 'https://w3s.link/ipfs/', 'https://gateway.pinata.cloud/ipfs/', 'https://4everland.io/ipfs/', 'https://trustless-gateway.link/ipfs/'];
+const GATEWAYS = ['https://ipfs.filebase.io/ipfs/', 'https://trustless-gateway.link/ipfs/', 'https://4everland.io/ipfs/', 'https://gateway.pinata.cloud/ipfs/', 'https://dget.top/ipfs/', 'https://ipfs.cyou/ipfs/', 'https://ipfs.orbitor.dev/ipfs/', 'https://ipfs.storry.tv/ipfs/', 'https://ipfs.ecolatam.com/ipfs/', 'https://dweb.link/ipfs/', 'https://ipfs.io/ipfs/'];
 
 /* persistent cache (IndexedDB): thumbnails, metadata and small images survive reloads */
 const KV = { db: null };
@@ -39,7 +39,7 @@ function isPublicUrl(u) {
 /* path gateways plus subdomain gateways (cid.ipfs.host), which many hosts serve more reliably for CIDv1 */
 function ipfsAll(p) {
   const out = GATEWAYS.map(g => g + p), m = p.match(/^(baf[a-z0-9]{50,})(\/.*)?$/);
-  if (m) ['dweb.link', 'w3s.link', '4everland.io'].forEach(h => out.push(`https://${m[1]}.ipfs.${h}${m[2] || ''}`));
+  if (m) ['4everland.io', 'dweb.link'].forEach(h => out.push(`https://${m[1]}.ipfs.${h}${m[2] || ''}`));
   return out;
 }
 function candidates(u) {
@@ -99,6 +99,18 @@ function usable(b) {
   const m = sniff(b); if (m) return true;
   const t = unb64Txt(b.slice(0, 4000)); return t.startsWith('{') || t.startsWith('[');
 }
+/* a raw CID (bafkrei...) is the sha-256 of the file itself, so any gateway's reply can be checked locally and no gateway has to be trusted */
+async function verifyRaw(u, b64) {
+  try {
+    const m = u.match(/(?:\/ipfs\/|\/\/)(bafkrei[a-z2-7]{50,})(?:\.ipfs\.[^/]+)?(?:\/?$)/); if (!m) return true;
+    const al = 'abcdefghijklmnopqrstuvwxyz234567'; let bits = 0, val = 0; const out = [];
+    for (const ch of m[1].slice(1)) { val = (val << 5) | al.indexOf(ch); bits += 5; if (bits >= 8) { out.push((val >> (bits - 8)) & 255); bits -= 8; } }
+    if (out[0] !== 1 || out[1] !== 0x55 || out[2] !== 0x12 || out[3] !== 0x20 || !(crypto && crypto.subtle)) return true;
+    const h = new Uint8Array(await crypto.subtle.digest('SHA-256', unb64(b64)));
+    for (let i = 0; i < 32; i++) if (h[i] !== out[4 + i]) return false;
+    return true;
+  } catch { return true; }
+}
 async function firstOk(list) {
   /* race the gateways: the best known one starts now, backups join every 700 ms, first good file wins, the rest are cancelled */
   list = list.slice().sort((x, y) => gwRank(x) - gwRank(y));
@@ -107,11 +119,13 @@ async function firstOk(list) {
     const ctl = []; let done = false, pending = list.length, timers = [], errs = [];
     const fin = (ok, v) => { if (done) return; done = true; timers.forEach(clearTimeout); ctl.forEach(c => { try { c.abort(); } catch { } }); ok ? resolve(v) : reject(v); };
     const bad = (u, why) => { errs.push(host(u) + ': ' + why); };
-    list.forEach((u, i) => timers.push(setTimeout(async () => {
+    let nextI = 0; const launch = () => { if (done || nextI >= list.length) return; run(list[nextI++]); };
+    const run = async u => {
       if (done) return; const c = new AbortController(); ctl.push(c); const to = setTimeout(() => c.abort(), 14000);
       try {
         const b = await fetchB64(u, 6000000, c.signal);
         if (!b) bad(u, 'empty reply');
+        else if (usable(b) && !(await verifyRaw(u, b))) bad(u, 'file did not match its hash');
         else if (usable(b)) { gwNote(u); fin(true, b); }
         else {
           const h = htmlInfo(b);
@@ -123,8 +137,9 @@ async function firstOk(list) {
           } else bad(u, h ? 'web page' + (h.title ? ' (' + h.title + ')' : '') : 'not an image or JSON');
         }
       } catch (e) { bad(u, c.signal.aborted ? 'timed out' : String(e.message || e).replace(/^The requested URL returned error: /, 'HTTP ').slice(0, 50)); }
-      clearTimeout(to); if (!done && --pending <= 0) fin(false, new Error('No gateway had the file. ' + errs.slice(0, 3).join(' · ')));
-    }, i * (netMode === 'curl' ? 2500 : 700))));
+      clearTimeout(to); if (!done) { launch(); if (--pending <= 0) { const e = new Error('No gateway could serve this file (' + (errs.some(x => /403|429/.test(x)) ? 'blocked or rate-limited' : errs.some(x => /timed out/.test(x)) ? 'timed out' : 'unreachable') + ')'); e.detail = errs.join(' · '); fin(false, e); } }
+    };
+    list.forEach((u, i) => timers.push(setTimeout(launch, i * (netMode === 'curl' ? 2500 : 700))));
     if (!list.length) fin(false, new Error('unreachable'));
   });
 }
@@ -155,7 +170,7 @@ async function loadNft(n) {
       } catch (e) { c.err = 'Image not reachable'; }
     }
     c.state = 'done'; if (c.img || c.meta) kvSet('im:' + uri, { img: c.img && c.img.length < 900000 ? c.img : null, meta: c.meta || null, kind: c.kind || null });
-  } catch (e) { c.state = 'fail'; c.err = e.message; }
+  } catch (e) { c.state = 'fail'; c.err = e.message; c.errDetail = e.detail || ''; console.warn('NFT image failed', e.detail || e.message); }
   return c;
 }
 async function loadNftQueue(list, onEach, conc = netMode === 'curl' ? 3 : 5) {
