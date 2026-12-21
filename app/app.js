@@ -93,6 +93,13 @@ function runTx(title, rows, tx, o = {}) {
 function gateBox(inner) { $('#gate').innerHTML = `<div class="gbox glass"><div class="lg">${logoSVG(66)}</div>${inner}</div>`; }
 async function showGate() {
   $('#app').hidden = true; $('#gate').hidden = false; const v = readVault();
+  if (v && v.dk && S.locked) {
+    gateBox(`<h2 class="gt" style="text-align:center">Wallet locked</h2><p class="mute" style="text-align:center">Tap to unlock this wallet on this device.</p><button class="btn resin wide" id="lk-go">Unlock</button><button class="btn ghost wide" id="lk-other" style="margin-top:10px">Use a different wallet</button>`);
+    const bio = (typeof bioRec === 'function' && bioRec() && typeof bioOk === 'function' && bioOk());
+    $('#lk-go').onclick = async () => { try { let seed; if (bio) { try { seed = await bioUnlock(); } catch { } } S.locked = false; enter(seed ? walletFromSeed(seed) : walletFromSeed(await openSeed(v, devKey()))); } catch (e) { toast(e.message || 'Could not unlock', 'bad'); } };
+    $('#lk-other').onclick = () => { S.locked = false; skipAuto = true; showGate(); };
+    return;
+  }
   if (v && v.dk && !skipAuto) { try { return enter(walletFromSeed(await openSeed(v, devKey()))); } catch { } }
   const sk = skipAuto; skipAuto = false; sk ? gateHome() : v && !v.dk ? gateUnlock() : v ? gateUnlock('Could not open the saved wallet on this device. Use a different wallet to re-import your seed.') : gateHome();
 }
@@ -181,7 +188,7 @@ function enter(w) {
   $('#whoaddr').textContent = short(S.addr, 5); S.route = 'dashboard'; buildNav(); go('dashboard'); loadAll();
   clearInterval(timer); timer = setInterval(() => { if (Date.now() - S.last > cfg.idle * 60000) return lock(); if (!document.hidden) loadAll(); }, 45000);
 }
-function lock() { clearInterval(timer); S.wallet = null; S.addr = null; S.funded = false; S.lines = []; S.tx = []; S.pools = {}; closeModal(); showGate(); }
+function lock() { S.locked = true; clearInterval(timer); S.wallet = null; S.addr = null; S.funded = false; S.lines = []; S.tx = []; S.pools = {}; closeModal(); showGate(); }
 function buildNav() {
   let h = '', g = '';
   for (const [id, l, , grp] of ROUTES) { if (!grp) continue; if (grp !== g) { g = grp; h += `<div class="ngrp">${grp}</div>`; } h += `<button class="nb" data-r="${id}">${svgI(id)}<span>${l}</span></button>`; }
@@ -436,7 +443,7 @@ function vSettings(v) {
 /* ---------- boot ---------- */
 async function boot() {
   if (typeof xrpl === 'undefined' || typeof qrcode === 'undefined') { $('#gate').innerHTML = '<div class="gbox glass"><h2>Could not load wallet libraries</h2><div class="sub">Check your connection and reload.</div></div>'; return; }
-  $('#logo').innerHTML = logoSVG(40); $('#logo2').innerHTML = logoSVG(30); ensureDefs(); $('#tb-ref').onclick = $('#refresh').onclick = () => { S.last = Date.now(); loadAll(); toast('Refreshing…'); }; $('#tb-addr').onclick = () => S.addr && copy(S.addr, 'Address copied'); $('#tb-lock').onclick = () => lock(); 
+  $('#logo').innerHTML = logoSVG(40); $('#logo2').innerHTML = logoSVG(30); ensureDefs(); $('#refresh').onclick = () => { S.last = Date.now(); loadAll(); toast('Refreshing…'); }; 
   $('#lockbtn').onclick = lock; $('#modal').onclick = e => { if (e.target.id === 'modal' && /m-ok/.test($('#modal').innerHTML)) closeModal(); };
   for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => S.last = Date.now(), true);
   showGate();
@@ -467,3 +474,21 @@ boot();
 })();
 
 (() => { const o = loadAll; loadAll = async function () { try { await rwBoot(); } catch { } return o.apply(this, arguments); }; })();
+
+// topbar buttons: one delegated handler (pointerup + click guard) so iOS taps never get lost
+(function () {
+  let lastT = 0;
+  function act(id) {
+    if (id === 'tb-port') { try { go('portfolio'); } catch (e) {} }
+    else if (id === 'tb-addr') { if (S.addr) copy(S.addr, 'Address copied'); }
+    else if (id === 'tb-ref') { S.last = Date.now(); loadAll(); toast('Refreshing…'); }
+    else if (id === 'tb-lock') { lock(); }
+  }
+  function h(e) {
+    const b = e.target.closest && e.target.closest('.topbar .ib'); if (!b) return;
+    const now = Date.now(); if (now - lastT < 350) return; lastT = now;
+    e.preventDefault(); act(b.id);
+  }
+  document.addEventListener('pointerup', h, true);
+  document.addEventListener('click', h, true);
+})();
