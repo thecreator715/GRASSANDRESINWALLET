@@ -1,6 +1,15 @@
 'use strict';
 /* NFT helpers: URI decoding, free IPFS gateway image/metadata fetch (installed app only), offer building */
-const GATEWAYS = ['https://ipfs.io/ipfs/', 'https://dweb.link/ipfs/', 'https://w3s.link/ipfs/', 'https://nftstorage.link/ipfs/', 'https://gateway.pinata.cloud/ipfs/', 'https://cloudflare-ipfs.com/ipfs/', 'https://4everland.io/ipfs/', 'https://ipfs.filebase.io/ipfs/', 'https://trustless-gateway.link/ipfs/'];
+const GATEWAYS = ['https://ipfs.io/ipfs/', 'https://dweb.link/ipfs/', 'https://w3s.link/ipfs/', 'https://gateway.pinata.cloud/ipfs/', 'https://4everland.io/ipfs/', 'https://trustless-gateway.link/ipfs/'];
+
+/* persistent cache (IndexedDB): thumbnails, metadata and small images survive reloads */
+const KV = { db: null };
+function kvOpen() { return KV.db || (KV.db = new Promise(res => { try { const r = indexedDB.open('grnft', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => res(null); } catch { res(null); } })); }
+async function kvGet(k) { try { const db = await kvOpen(); if (!db) return null; return await new Promise(res => { const q = db.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => res(q.result == null ? null : q.result); q.onerror = () => res(null); }); } catch { return null; } }
+async function kvSet(k, v) { try { const db = await kvOpen(); if (!db) return; db.transaction('kv', 'readwrite').objectStore('kv').put(v, k); } catch { } }
+/* remember which gateway answered last so it goes first next time */
+const gwRank = u => { try { const best = localStorage.getItem('gr_gw') || ''; return best && u.startsWith(best) ? 0 : 1; } catch { return 1; } };
+const gwNote = u => { try { const g = GATEWAYS.find(x => u.startsWith(x)); if (g) localStorage.setItem('gr_gw', g); } catch { } };
 const nftCache = {};   // id -> {state:'idle'|'loading'|'done'|'fail', img, meta, kind, err}
 
 function hexToStr(h) {
@@ -50,12 +59,12 @@ function runCapture(cmd, args, timeoutMs = 35000) {
     p.on('close', code => { clearTimeout(t); code === 0 ? resolve(out) : reject(new Error(err.trim() || 'exit ' + code)); });
   });
 }
-async function fetchB64(url, max = 6000000) {
+async function fetchB64(url, max = 6000000, signal) {
   if (netMode === 'curl') {
     const o = await runCapture('sh', ['-c', `curl -sS -L -m 15 --max-filesize ${max} --max-redirs 4 --proto '=http,https' "$1" | base64`, 'sh', url]);
     return o.replace(/\s+/g, '');
   }
-  const res = await fetch(url); if (!res.ok) throw new Error('HTTP ' + res.status);
+  const res = await fetch(url, signal ? { signal } : undefined); if (!res.ok) throw new Error('HTTP ' + res.status);
   const u8 = new Uint8Array(await res.arrayBuffer());
   let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode(...u8.subarray(i, i + 0x8000));
   return btoa(s);
@@ -77,9 +86,19 @@ function usable(b) {
   const t = unb64Txt(b.slice(0, 4000)); return t.startsWith('{') || t.startsWith('[');
 }
 async function firstOk(list) {
-  let last;
-  for (const u of list) { try { const b = await fetchB64(u); if (b && usable(b)) return b; last = new Error('Gateway returned a web page, not a file'); } catch (e) { last = e; } }
-  throw last || new Error('unreachable');
+  /* race the gateways: the best known one starts now, backups join every 700 ms, first good file wins, the rest are cancelled */
+  list = list.slice().sort((x, y) => gwRank(x) - gwRank(y));
+  return new Promise((resolve, reject) => {
+    const ctl = []; let done = false, pending = list.length, last, timers = [];
+    const fin = (ok, v) => { if (done) return; done = true; timers.forEach(clearTimeout); ctl.forEach(c => { try { c.abort(); } catch { } }); ok ? resolve(v) : reject(v); };
+    list.forEach((u, i) => timers.push(setTimeout(async () => {
+      if (done) return; const c = new AbortController(); ctl.push(c); const to = setTimeout(() => c.abort(), 14000);
+      try { const b = await fetchB64(u, 6000000, c.signal); if (b && usable(b)) { gwNote(u); fin(true, b); } else last = new Error('Gateway returned a web page, not a file'); }
+      catch (e) { last = e; }
+      clearTimeout(to); if (!done && --pending <= 0) fin(false, last || new Error('unreachable'));
+    }, i * 700)));
+    if (!list.length) fin(false, new Error('unreachable'));
+  });
 }
 async function loadNft(n) {
   const id = n.NFTokenID, c = nftCache[id] = nftCache[id] || { state: 'idle' };
@@ -88,13 +107,14 @@ async function loadNft(n) {
   try {
     const uri = hexToStr(n.URI); c.uri = uri;
     if (!uri) throw new Error('This NFT has no URI');
+    const hit = await kvGet('im:' + uri); if (hit && (hit.img || hit.meta || hit.kind)) { c.img = hit.img || c.img; c.meta = hit.meta || c.meta; c.kind = hit.kind || c.kind; if (hit.img || hit.kind) { c.state = 'done'; return c; } }
     if (!netMode) await detectNet();
     if (netMode === 'none') throw new Error('Image loading needs the installed Mac app');
     let first;
     if (/^data:/i.test(uri)) { const mm = uri.match(/^data:([^;,]*)(;base64)?,(.*)$/is); if (!mm) throw new Error('Bad data URI'); first = mm[2] ? mm[3] : btoa(unescape(decodeURIComponent(mm[3]))); }
     else { const cl = candidates(uri); if (!cl.length) throw new Error('Unsupported URI: ' + uri.slice(0, 60)); first = await firstOk(cl); }
     const mime = sniff(first);
-    if (mime && mime !== 'video') { c.img = `data:${mime};base64,${first}`; c.state = 'done'; return c; }
+    if (mime && mime !== 'video') { c.img = `data:${mime};base64,${first}`; c.state = 'done'; if (c.img.length < 900000) kvSet('im:' + uri, { img: c.img }); return c; }
     if (mime === 'video') { c.kind = 'video'; c.state = 'done'; return c; }
     let meta; try { meta = JSON.parse(unb64Txt(first)); } catch { throw new Error('Unknown file type at URI (' + uri.slice(0, 50) + ')'); }
     c.meta = meta;
@@ -106,11 +126,11 @@ async function loadNft(n) {
         if (m2 && m2 !== 'video') c.img = `data:${m2};base64,${b}`; else if (m2 === 'video') c.kind = 'video';
       } catch (e) { c.err = 'Image not reachable'; }
     }
-    c.state = 'done';
+    c.state = 'done'; if (c.img || c.meta) kvSet('im:' + uri, { img: c.img && c.img.length < 900000 ? c.img : null, meta: c.meta || null, kind: c.kind || null });
   } catch (e) { c.state = 'fail'; c.err = e.message; }
   return c;
 }
-async function loadNftQueue(list, onEach, conc = 3) {
+async function loadNftQueue(list, onEach, conc = 5) {
   const q = list.slice();
   const worker = async () => { while (q.length) { const n = q.shift(); await loadNft(n); onEach(n); } };
   await Promise.all(Array.from({ length: conc }, worker));

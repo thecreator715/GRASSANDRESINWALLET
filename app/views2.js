@@ -12,7 +12,11 @@ async function loadNftList() {
   } catch (e) { if (e.code === 'actNotFound') N.list = []; else { toast(e.message, 'bad'); N.list = N.list || []; } }
   N.loading = false;
   if (S.route === 'nfts') vNfts($('#view'));
-  loadNftQueue(N.list.filter(n => !nftCache[n.NFTokenID] || nftCache[n.NFTokenID].state === 'idle'), n => { if (S.route === 'nfts' && N.tab === 'mine') paintNft(n.NFTokenID); });
+  const paint = n => { if (S.route === 'nfts' && N.tab === 'mine') paintNft(n.NFTokenID); };
+  await loadNftQueue(N.list.filter(n => !nftCache[n.NFTokenID] || nftCache[n.NFTokenID].state === 'idle'), paint);
+  /* one automatic retry for anything that failed (a slow gateway often answers the second time) */
+  const bad = N.list.filter(n => nftCache[n.NFTokenID] && nftCache[n.NFTokenID].state === 'fail'); bad.forEach(n => { nftCache[n.NFTokenID].state = 'idle'; });
+  if (bad.length) await loadNftQueue(bad, paint);
 }
 const nftName = n => { const c = nftCache[n.NFTokenID]; return c?.meta?.name || `NFT #${n.nft_serial}`; };
 function nftImgHTML(n) {
