@@ -112,7 +112,7 @@ function colFetch(n) {
 }
 const put2 = (el, c) => { if (c && c.img) el.innerHTML = `<img src="${c.img}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">`; };
 const colQ = []; let colRun = 0;
-function colPump() { while (colRun < 6 && colQ.length) { colRun++; colQ.shift()().finally(() => { colRun--; colPump(); }); } }
+function colPump() { while (colRun < (netMode === 'curl' ? 3 : 6) && colQ.length) { colRun++; colQ.shift()().finally(() => { colRun--; colPump(); }); } }
 function colItem(v) {
   const n = COL.item, cur = colList().find(c => c.issuer === COL.sel) || { name: 'Collection' }, c = nftCache[n.nft_id] || {}, meta = c.meta || {}, offers = COL.offers[n.nft_id] || [], best = bestOffer(n.nft_id), px = S.xrpUsd;
   const flags = nftFlags ? nftFlags(n.flags) : '';

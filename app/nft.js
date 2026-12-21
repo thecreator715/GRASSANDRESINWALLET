@@ -53,10 +53,11 @@ function candidates(u) {
 }
 
 /* run a program with args (no shell parsing of the URL), collect stdout */
-function runCapture(cmd, args, timeoutMs = 35000) {
+function runCapture(cmd, args, timeoutMs = 35000, signal) {
   return new Promise((resolve, reject) => {
     if (!desk?.childProcess) return reject(new Error('desktop access off'));
     const p = desk.childProcess.spawn(cmd, args);
+    if (signal) signal.addEventListener('abort', () => { try { p.kill('SIGKILL'); } catch { } reject(new Error('cancelled')); });
     let out = '', err = '';
     const t = setTimeout(() => { try { p.kill('SIGKILL'); } catch { } reject(new Error('timeout')); }, timeoutMs);
     p.stdout.on('data', c => out += c);
@@ -67,7 +68,8 @@ function runCapture(cmd, args, timeoutMs = 35000) {
 }
 async function fetchB64(url, max = 6000000, signal) {
   if (netMode === 'curl') {
-    const o = await runCapture('sh', ['-c', `curl -sS -f -L -m 15 -A 'Mozilla/5.0' --max-filesize ${max} --max-redirs 4 --proto '=http,https' "$1" | base64`, 'sh', url]);
+    /* temp file instead of a pipe, so a curl failure is a real error and not an empty reply */
+    const o = await runCapture('sh', ['-c', `t=$(mktemp) || exit 1; curl -sS -f -L -m 20 -A 'Mozilla/5.0' --max-filesize ${max} --max-redirs 4 --proto '=http,https' -o "$t" "$1"; r=$?; if [ $r -eq 0 ]; then base64 < "$t"; r=$?; fi; rm -f "$t"; exit $r`, 'sh', url], 35000, signal);
     return o.replace(/\s+/g, '');
   }
   const res = await fetch(url, signal ? { signal } : undefined); if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -122,7 +124,7 @@ async function firstOk(list) {
         }
       } catch (e) { bad(u, c.signal.aborted ? 'timed out' : String(e.message || e).replace(/^The requested URL returned error: /, 'HTTP ').slice(0, 50)); }
       clearTimeout(to); if (!done && --pending <= 0) fin(false, new Error('No gateway had the file. ' + errs.slice(0, 3).join(' · ')));
-    }, i * 700)));
+    }, i * (netMode === 'curl' ? 2500 : 700))));
     if (!list.length) fin(false, new Error('unreachable'));
   });
 }
@@ -156,7 +158,7 @@ async function loadNft(n) {
   } catch (e) { c.state = 'fail'; c.err = e.message; }
   return c;
 }
-async function loadNftQueue(list, onEach, conc = 5) {
+async function loadNftQueue(list, onEach, conc = netMode === 'curl' ? 3 : 5) {
   const q = list.slice();
   const worker = async () => { while (q.length) { const n = q.shift(); await loadNft(n); onEach(n); } };
   await Promise.all(Array.from({ length: conc }, worker));
