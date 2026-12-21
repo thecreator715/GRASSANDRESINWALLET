@@ -131,8 +131,10 @@ function rnMint(d) {
         } catch (e) { openModal(`<h2 style="color:var(--red)">Paused at ${i - 1} of ${d.count}</h2><div class="note bad">${esc(e.message)}</div><div class="row" style="margin-top:12px"><button class="btn ghost sp" id="mm-x">Close</button><button class="btn sp" id="mm-r">Resume</button></div>`); $('#mm-x').onclick = () => { closeModal(); loadAll(); }; $('#mm-r').onclick = () => run(i); return; }
       }
       if (d.lst === 'yes') { const ok = await rnList(d, taxon); if (ok === false) return; }
+      const listed = d.lst === 'yes', dn = d.name.trim();
       try { await loadAll(); } catch { } RN.cols = null; RN.d = null; N_RESET();
-      tkDone(`<h2 class="gt">✓ ${d.count} NFTs minted</h2><div class="note ok">${esc(d.name)} is on mainnet. Each carries ${fmt(d.amt, 6)} ${esc(d.tok)}.</div><p class="mute" style="font-size:13px">Find them in My NFTs. Anyone holding one can redeem it at the redeem desk while this wallet keeps the backing tokens.</p>`); $('#tk-ok').onclick = () => { closeModal(); go('mintnft'); };
+      if (listed) { cfg.collections = Array.isArray(cfg.collections) ? cfg.collections : []; if (!colList().some(c => c.issuer === S.addr)) { cfg.collections.push({ name: dn, issuer: S.addr }); saveCfg(); } delete COL.items[S.addr]; delete COL.offers[S.addr]; COL.err = ''; }
+      tkDone(`<h2 class="gt">✓ ${d.count} NFTs minted</h2><div class="note ok">${esc(d.name)} is on mainnet. Each carries ${fmt(d.amt, 6)} ${esc(d.tok)}.</div><p class="mute" style="font-size:13px">${listed ? 'They are listed for sale and will open in NFT Collections.' : 'Find them in My NFTs.'} Anyone holding one can redeem it at the redeem desk while this wallet keeps the backing tokens.</p>`); $('#tk-ok').onclick = () => { closeModal(); if (listed) { COL.sel = S.addr; COL.item = null; COL.filter = 'all'; go('collections'); } else go('mintnft'); };
     };
     openModal('<span class="spin"></span> Publishing the collection record…');
     try { await signAndSubmit(S.wallet, { TransactionType: 'AccountSet', Account: S.addr, Memos: rwMemo('grrn-col', reg) }, () => { }); } catch (e) { return openModal(`<h2 style="color:var(--red)">Could not start</h2><div class="note bad">${esc(e.message)}</div><button class="btn ghost wide" id="mm-x">Close</button>`), $('#mm-x').onclick = closeModal; }
