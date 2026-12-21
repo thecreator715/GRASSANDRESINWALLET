@@ -12,20 +12,20 @@ Self-custody **XRPL mainnet** wallet for GRASS, RESIN, RLUSD and XRP.
 
 Keys never leave your device: transactions are signed locally with `xrpl.js`. The seed is stored in the app's local storage on this device.
 
-## Install
+## Install (standalone, works offline)
 
-### Windows, macOS, Linux (desktop app)
-Download the installer from the [Releases](../../releases) page:
+Download from the Releases page:
 
 | OS | File |
-|----|------|
-| Windows | `.exe` installer or portable `.exe` |
-| macOS (Apple Silicon and Intel) | `.dmg` |
-| Linux | `.AppImage` |
+|---|---|
+| Windows | `GRASS and RESIN Wallet-x.y.z-win-x64.zip`: unzip, run `GRASS and RESIN Wallet.exe` |
+| macOS Apple Silicon | `...-mac-arm64.zip`: unzip, open `GRASS and RESIN Wallet.app` (right-click > Open the first time) |
+| macOS Intel | `...-mac-x64.zip` |
 
-Installers are built by GitHub Actions when a version tag is pushed (`git tag v1.0.0 && git push --tags`).
+Fonts and libraries are bundled, so the app starts offline; it connects to the XRP Ledger when online.
+Zips are built by GitHub Actions when a version tag is pushed (`git tag v1.1.0 && git push --tags`).
 
-### Run from source
+## Run from source
 ```bash
 npm install
 npm start          # desktop app

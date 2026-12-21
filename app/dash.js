@@ -183,13 +183,24 @@ const priceTxt = n => { const u = tokUsd(n); if (u != null) return u >= 1 ? usd(
 const statHTML = n => { const s = Object.assign({}, (D.st || {})[n] || {}); if (s.mcap == null && s.supply && tokUsd(n) != null) s.mcap = s.supply * tokUsd(n); const p = S.pools && S.pools[n + '/XRP'], tvl = p && p.r && p.r.XRP != null && S.xrpUsd ? 2 * Number(p.r.XRP) * S.xrpUsd : null, iss = (cfg.issuers || {})[n];
   return `<span>Vol <b>${abbr(s.vol)}</b></span><span>MCap <b>${abbr(s.mcap)}</b></span><span class="cx">Supply <b>${s.supply ? abbr(s.supply).replace('$', '') : '—'}</b></span><span class="cx">Pool <b>${n === 'XRP' ? '—' : abbr(tvl)}</b></span><span class="cx">${n === 'XRP' ? 'Network' : 'Issuer'} <b>${n === 'XRP' ? 'XRPL' : iss ? iss.slice(0, 5) + '…' + iss.slice(-4) : '—'}</b></span>`; };
 function coinCards(P) {
-  const px = S.xrpUsd, grid = cfg.coinView !== 'list', tab = cfg.homeTab === 'more' ? 'more' : 'core', names = tab === 'more' ? XT : ['GRASS', 'RESIN', 'XRP', 'RLUSD'];
-  const head = `<div class="cvh"><h3 class="cvt">Balances</h3><div class="seg" id="cv-tabs" style="margin-right:8px"><button data-ht="core" class="${tab === 'core' ? 'on' : ''}">Main</button><button data-ht="more" class="${tab === 'more' ? 'on' : ''}">Other tokens</button></div><div class="seg" id="cv-seg"><button data-cv="list" class="${grid ? '' : 'on'}" aria-label="List view">☰ List</button><button data-cv="grid" class="${grid ? 'on' : ''}" aria-label="Grid view">▦ Grid</button></div></div>`;
+  const px = S.xrpUsd, grid = cfg.coinView !== 'list', tab = ['core', 'more', 'third'].includes(cfg.homeTab) ? cfg.homeTab : 'core';
+  const names = tab === 'more' ? XT : ['GRASS', 'RESIN', 'XRP', 'RLUSD'];
+  const third = P.rows.filter(r => r.other && Number(r.amount) > 0);
+  const tb = (k, t) => `<button data-ht="${k}" class="${tab === k ? 'on' : ''}">${t}</button>`;
+  const head = `<div class="cvh"><h3 class="cvt">Balances</h3><div class="seg" id="cv-tabs">${tb('core', 'Main')}${tb('more', 'Platform')}${tb('third', 'Third-party' + (third.length ? ' · ' + third.length : ''))}</div><input id="cv-q" class="inp cvq" placeholder="Search tokens" value="${esc(D.q || '')}"><div class="seg" id="cv-seg"><button data-cv="list" class="${grid ? '' : 'on'}" aria-label="List view">☰ List</button><button data-cv="grid" class="${grid ? 'on' : ''}" aria-label="Grid view">▦ Grid</button></div></div>`;
   const item = n => { const r = P.rows.find(x => x.name === n) || { amount: 0, val: null }, v = r.val != null ? dispV(px ? r.val * px : r.val) : '—';
-    return grid ? `<div class="coin c-${n}" data-asset="${n}"><div class="ch1">${tokIcon(n, 34)}<b>${n}</b></div><div class="pl"><span class="pp">${priceTxt(n)}</span><span data-pct="${n}"></span></div><div class="ca mono">${fmt(r.amount, 2)}</div><div class="cv">${v}</div><div class="cs" data-stat="${n}">${statHTML(n)}</div><div class="spk" data-sp="${n}"></div>${assetBtns(n)}</div>`
-      : `<div class="crow" data-asset="${n}">${tokIcon(n, 42)}<div class="cn"><b>${n}</b><div class="pl"><span class="pp">${priceTxt(n)}</span><span data-pct="${n}"></span></div><div class="cs" data-stat="${n}">${statHTML(n)}</div></div><div class="cr"><b>${v}</b><span class="dim mono" style="font-size:13px">${fmt(r.amount, 4)}</span><div class="spk2" data-sp="${n}"></div></div>${assetBtns(n)}</div>`; };
-  return head + `<div class="${grid ? 'coins' : 'clist glass'}">${names.map(item).join('')}</div>`;
+    return grid ? `<div class="coin c-${n}" data-nm="${esc(n)}" data-asset="${n}"><div class="ch1">${tokIcon(n, 34)}<b>${n}</b></div><div class="pl"><span class="pp">${priceTxt(n)}</span><span data-pct="${n}"></span></div><div class="ca mono">${fmt(r.amount, 2)}</div><div class="cv">${v}</div><div class="cs" data-stat="${n}">${statHTML(n)}</div><div class="spk" data-sp="${n}"></div>${assetBtns(n)}</div>`
+      : `<div class="crow" data-nm="${esc(n)}" data-asset="${n}">${tokIcon(n, 42)}<div class="cn"><b>${n}</b><div class="pl"><span class="pp">${priceTxt(n)}</span><span data-pct="${n}"></span></div><div class="cs" data-stat="${n}">${statHTML(n)}</div></div><div class="cr"><b>${v}</b><span class="dim mono" style="font-size:13px">${fmt(r.amount, 4)}</span><div class="spk2" data-sp="${n}"></div></div>${assetBtns(n)}</div>`; };
+  const btn3 = n => `<div class="qb"><button class="qa p" data-q3="send" data-n="${esc(n)}">↑ Send</button><button class="qa" data-q3="receive" data-n="${esc(n)}">↓ Receive</button></div>`;
+  const item3 = r => { const v = r.val != null ? dispV(px ? r.val * px : r.val) : '—', iss = r.issuer ? short(r.issuer, 5) : '';
+    return grid ? `<div class="coin c-other" data-nm="${esc(r.name)}"><div class="ch1">${tokIcon(r.name, 34)}<b>${esc(r.name)}</b></div><div class="ca mono">${fmt(r.amount, 4)}</div><div class="cv">${v}</div><div class="cs"><span class="cx" style="display:inline">Issuer <b class="mono">${iss}</b></span></div>${btn3(r.name)}</div>`
+      : `<div class="crow" data-nm="${esc(r.name)}">${tokIcon(r.name, 42)}<div class="cn"><b>${esc(r.name)}</b><div class="cs"><span>Issuer <b class="mono">${iss}</b></span></div></div><div class="cr"><b>${v}</b><span class="dim mono" style="font-size:13px">${fmt(r.amount, 4)}</span></div>${btn3(r.name)}</div>`; };
+  const body = tab === 'third' ? (third.length ? third.map(item3).join('') : '<p class="dim" style="padding:14px">No third-party tokens in this wallet yet. Tokens you hold that are not part of the platform appear here.</p>') : names.map(item).join('');
+  return head + `<div class="${grid ? 'coins' : 'clist glass'}${tab === 'third' ? ' tp' : ''}">${body}</div>`;
 }
+document.addEventListener('input', e => { if (e.target.id !== 'cv-q') return; D.q = e.target.value; cvFilter(); });
+function cvFilter() { const q = (D.q || '').trim().toLowerCase(); document.querySelectorAll('.coins > [data-nm], .clist > [data-nm]').forEach(el => { el.style.display = !q || el.dataset.nm.toLowerCase().includes(q) ? '' : 'none'; }); }
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-q3]'); if (!b) return; e.stopPropagation(); if (b.dataset.q3 === 'send') { S.sendPre = b.dataset.n; go('send'); } else go('receive'); }, true);
 /* 24h volume (est., from the pool account's XRP movement) and market cap (issued supply x price) */
 D.st = D.st || { GRASS: { supply: 237780000 }, RESIN: { supply: 11999997.07152 } }; D.stAt = 0;
 async function loadStats() {
@@ -228,7 +239,7 @@ function vDash(v) {
   const parts = P.rows.filter(r => r.val > 0).map(r => ({ n: r.name, v: r.val, c: TOKCOL[r.name] || '#9b8cff' })).concat(P.lps.filter(l => l.val > 0).map(l => ({ n: l.name, v: l.val, c: '#19e6c1' })));
   const cur = px ? tv * px : tv, baseTxt = S.funded || tv ? dispV(cur) : '$0.00';
   const tk = ['XRP', 'GRASS', 'RESIN', 'RLUSD'].map(n => { const p = pxXRP(n); return `<span class="tki"><b>${n}</b> ${p != null ? (px ? usd(p * px) : fmt(p, 5) + ' XRP') : '—'} <em data-tk="${n}"></em></span>`; }).join('<i class="tkd">◆</i>') + `<i class="tkd">◆</i><span class="tki"><b>LEDGER</b> ${S.seq ? '#' + S.seq.toLocaleString() : '—'}</span><i class="tkd">◆</i><span class="tki"><b>POOLS</b> ${Object.values(S.pools).filter(Boolean).length}</span><i class="tkd">◆</i>`;
-  const others = { rows: P.rows.filter(r => !['XRP', ...TOK].includes(r.name)), lps: P.lps };
+  const others = { rows: [], lps: P.lps };
   v.innerHTML = `<div class="dashfit">
   <div class="ticker"><div class="tkr">${tk}${tk}</div></div>
   <div class="grid g12" style="align-items:start">
@@ -346,6 +357,7 @@ function contactsCard() {
 
 /* desktop Home: the balance card's bottom edge meets the bottom of the Activity card */
 function alignHero() {
+  if (D.q) cvFilter();
   const f = document.querySelector('.dashfit'); if (!f) return;
   const h = f.querySelector('.holo'), a = f.querySelector('.g12 > div:last-child > .card:nth-child(3)');
   if (!h || !a) return;

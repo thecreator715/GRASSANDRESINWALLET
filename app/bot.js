@@ -1,5 +1,6 @@
 /* ---------- TRADING BOT: arbitrage + mean reversion across every AMM pair ---------- */
-const BOT_PAIRS = ['GRASS/XRP', 'RESIN/XRP', 'RLUSD/XRP', 'GRASS/RESIN', 'GRASS/RLUSD', 'RESIN/RLUSD'];
+const BOT_TOKS = ['GRASS', 'RESIN', 'RLUSD', 'SWAMI', 'BLOOM', '808'];
+const BOT_PAIRS = ['GRASS/XRP', 'RESIN/XRP', 'RLUSD/XRP', 'SWAMI/XRP', 'BLOOM/XRP', '808/XRP', 'GRASS/RESIN', 'GRASS/RLUSD', 'RESIN/RLUSD', 'GRASS/SWAMI', 'GRASS/BLOOM', 'GRASS/808'];
 const BOT_DEF = { mode: 'paper', size: 5, minEdge: 0.3, slip: 1, interval: 20, maxDay: 40, revDev: 2, stopLoss: 5, arb: true, rev: true, pairs: Object.fromEntries(BOT_PAIRS.map(p => [p, true])) };
 const B = { run: false, timer: null, busy: false, ticks: 0, samples: {}, cool: {}, eq: [], eq0: null, since: 0, opps: 0, scan: [], lastScan: 0 };
 const bcfg = () => { cfg.bot = Object.assign({}, BOT_DEF, cfg.bot || {}); cfg.bot.pairs = Object.assign({}, BOT_DEF.pairs, cfg.bot.pairs || {}); return cfg.bot; };
@@ -20,7 +21,7 @@ async function botEquity() {
   if (bcfg().mode === 'paper') { const P = paper(); let v = P.XRP; for (const [n, a] of Object.entries(P.tok)) v += a * (pxXRP(n) || 0); return v; }
   const [ai, al] = await Promise.all([rpc('account_info', { account: S.addr, ledger_index: 'validated' }), rpc('account_lines', { account: S.addr, ledger_index: 'validated', limit: 400 })]);
   let v = Number(ai.account_data.Balance) / 1e6 - (S.reserve.base + S.reserve.inc * (ai.account_data.OwnerCount || 0));
-  for (const l of al.lines) { const n = curName(l.currency); if (['GRASS', 'RESIN', 'RLUSD'].includes(n) && l.account === cfg.issuers[n]) v += Number(l.balance) * (pxXRP(n) || 0); }
+  for (const l of al.lines) { const n = curName(l.currency); if (BOT_TOKS.includes(n) && l.account === cfg.issuers[n]) v += Number(l.balance) * (pxXRP(n) || 0); }
   return v;
 }
 async function botBal(name) {
@@ -44,7 +45,7 @@ const dayTrades = () => { const d0 = new Date(); d0.setHours(0, 0, 0, 0); return
 
 /* find triangular cycles XRP -> X -> Y -> XRP through three pools */
 function scanCycles(size) {
-  const toks = ['GRASS', 'RESIN', 'RLUSD'], out = [];
+  const toks = BOT_TOKS, out = [];
   for (const x of toks) for (const y of toks) {
     if (x === y) continue; const a = poolOf('XRP', x), b = poolOf(x, y), c = poolOf(y, 'XRP'); if (!a || !b || !c) continue;
     if (!pairOn('XRP', x) || !pairOn(x, y) || !pairOn(y, 'XRP')) continue;
@@ -94,7 +95,7 @@ async function botTick() {
       }
     }
     /* 2. mean reversion on XRP pairs */
-    if (c.rev) for (const t of ['GRASS', 'RESIN', 'RLUSD']) {
+    if (c.rev) for (const t of BOT_TOKS) {
       const k = t + '/XRP', s = B.samples[k]; if (!s || s.length < 8 || !c.pairs[k] || !hasLine(t)) continue; const pl = poolOf('XRP', t); if (!pl) continue;
       if ((B.cool[k] || 0) > B.ticks) continue;
       const ma = s.reduce((a, b) => a + b, 0) / s.length, last = s[s.length - 1], dev = (last / ma - 1) * 100; // price = XRP per token
