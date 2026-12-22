@@ -13,7 +13,7 @@ async function colRpc(method, params) {
   const errs = []; let good = ''; try { good = localStorage['gr_clio'] || ''; } catch { }
   // Clio-only methods (nfts_by_issuer, nft_info) are load-balanced on the public nodes, so a node that says
   // "Unknown method" now may answer on the next try: go round the list up to 3 times, last good node first.
-  for (let round = 0; round < 3; round++) {
+  for (let round = 0; round < (/^nft(s_by|_info)/.test(method) ? 1 : 3); round++) {
     const order = COL_NODES.slice().sort((x, y) => (y === good) - (x === good));
     if (round) order.sort(() => Math.random() - .5);
     for (const url of order) for (const ver of [1, 2]) {
@@ -29,20 +29,52 @@ async function colRpc(method, params) {
   }
   throw new Error([...new Set(errs)].slice(0, 4).join(' | '));
 }
+// Verified live: nfts_by_issuer / nft_info answer on these Clio servers over WebSocket, while the public HTTP nodes say "Unknown method".
+const COL_WS = ['wss://s1.ripple.com', 'wss://s2.ripple.com', 'wss://s2-clio.ripple.com:51233'];
+const colWs = (url, method, params) => new Promise((res, rej) => {
+  let ws; const done = (f, v) => { clearTimeout(t); try { ws && ws.close(); } catch { } f(v); };
+  const t = setTimeout(() => done(rej, new Error('timeout')), 8000);
+  try { ws = new WebSocket(url); } catch (e) { return done(rej, e); }
+  ws.onopen = () => ws.send(JSON.stringify(Object.assign({ id: 1, command: method }, params)));
+  ws.onmessage = e => { try { const j = JSON.parse(e.data); j.status === 'success' ? done(res, j.result) : done(rej, new Error(j.error_message || j.error)); } catch (x) { done(rej, x); } };
+  ws.onerror = () => done(rej, new Error('socket failed'));
+});
+async function colClio(method, params) {
+  for (const u of COL_WS) { try { return await colWs(u, method, params); } catch { } }
+  return colRpc(method, params);
+}
+// Backup that needs no Clio: rebuild the collection from the issuer's own mint and burn history (any node serves account_tx).
+async function colFromHistory(issuer) {
+  const map = new Map(); let marker;
+  for (let i = 0; i < 80; i++) {
+    const p = Object.assign({ account: issuer, ledger_index_min: -1, limit: 200, forward: true, api_version: 1 }, marker ? { marker } : {});
+    let r; for (let t = 0; !r; t++) { try { r = await colClio('account_tx', p); } catch (e) { if (t >= 4) throw e; await new Promise(z => setTimeout(z, 1500 * (t + 1))); } }
+    for (const row of r.transactions || []) {
+      const tx = row.tx || row.tx_json, m = row.meta; if (!tx || !m || m.TransactionResult !== 'tesSUCCESS') continue;
+      const id = m.nftoken_id || tx.NFTokenID; if (!id) continue;
+      if (tx.TransactionType === 'NFTokenMint' && (tx.Issuer || tx.Account) === issuer) map.set(id, { nft_id: id, owner: '', uri: tx.URI || '', nft_serial: parseInt(id.slice(56), 16), nft_taxon: tx.NFTokenTaxon || 0, flags: parseInt(id.slice(0, 4), 16), transfer_fee: parseInt(id.slice(4, 8), 16), issuer });
+      else if (tx.TransactionType === 'NFTokenBurn') map.delete(id);
+    }
+    marker = r.marker; if (!marker) break;
+  }
+  return [...map.values()];
+}
 const colCacheGet = iss => { try { return JSON.parse(localStorage['gr_col_' + iss] || 'null'); } catch { return null; } };
 const colCachePut = (iss, list) => { try { localStorage['gr_col_' + iss] = JSON.stringify(list.map(n => ({ nft_id: n.nft_id, owner: n.owner, uri: n.uri, nft_serial: n.nft_serial, nft_taxon: n.nft_taxon, flags: n.flags, transfer_fee: n.transfer_fee, issuer: n.issuer }))); } catch { } };
 async function colLoad(c) {
   if (COL.items[c.issuer] || COL.loading[c.issuer]) return; COL.loading[c.issuer] = true; const out = []; let marker;
   try {
-    for (let i = 0; i < 60; i++) {
-      const r = await colRpc('nfts_by_issuer', Object.assign({ issuer: c.issuer, limit: 100 }, marker ? { marker } : {})); out.push(...(r.nfts || [])); marker = r.marker; if (!marker) break;
-    }
+    try {
+      for (let i = 0; i < 60; i++) {
+        const r = await colClio('nfts_by_issuer', Object.assign({ issuer: c.issuer, limit: 100 }, marker ? { marker } : {})); out.push(...(r.nfts || [])); marker = r.marker; if (!marker) break;
+      }
+    } catch (e) { out.length = 0; out.push(...await colFromHistory(c.issuer)); if (!out.length) throw e; }
     if (!out.length) throw new Error('The ledger returned no NFTs for this issuer');
     COL.items[c.issuer] = out; colCachePut(c.issuer, out); COL.stale = null;
   } catch (e) {
     COL.err = e.message || 'Could not read the collection';
     const old = colCacheGet(c.issuer); if (old && old.length) { COL.items[c.issuer] = old; COL.stale = c.issuer; }
-    if (!COL.items[c.issuer] && c.feat) { try { const r = await colRpc('nft_info', { nft_id: c.feat }); if (r && r.nft_id) { COL.items[c.issuer] = [r]; COL.err = 'Only the featured item loaded: ' + COL.err; } } catch { } }
+    if (!COL.items[c.issuer] && c.feat) { try { const r = await colClio('nft_info', { nft_id: c.feat }); if (r && r.nft_id) { COL.items[c.issuer] = [r]; COL.err = 'Only the featured item loaded: ' + COL.err; } } catch { } }
     if (!COL.items[c.issuer]) { COL.items[c.issuer] = null; setTimeout(() => { if (COL.items[c.issuer] === null) delete COL.items[c.issuer]; }, 20000); } }
   COL.loading[c.issuer] = false; if (S.route === 'collections' && !COL.item) { COL.sel === c.issuer ? colPaint() : vCollections($('#view')); }
   if (COL.items[c.issuer] && COL.items[c.issuer].length) colOffers(c, COL.items[c.issuer]);
@@ -53,7 +85,7 @@ async function colOffers(c, list) {
 }
 const bestOffer = id => { const o = (COL.offers[id] || []).map(x => ({ x, p: offerPrice(x) })).filter(a => a.p.xrp != null).sort((a, b) => a.p.xrp - b.p.xrp)[0]; return o; };
 function colStats(c) {
-  const l = COL.items[c.issuer] || [], owners = new Set(l.map(n => n.owner)), prices = l.map(n => (bestOffer(n.nft_id) || {}).p).filter(Boolean).map(p => p.xrp), done = l.filter(n => COL.offers[n.nft_id]).length;
+  const l = COL.items[c.issuer] || [], owners = new Set(l.map(n => n.owner).filter(Boolean)), prices = l.map(n => (bestOffer(n.nft_id) || {}).p).filter(Boolean).map(p => p.xrp), done = l.filter(n => COL.offers[n.nft_id]).length;
   return { n: l.length, holders: owners.size, listed: prices.length, floor: prices.length ? Math.min(...prices) : null, scanned: done, taxons: [...new Set(l.map(n => n.nft_taxon))] };
 }
 function vCollections(v) {
@@ -98,7 +130,7 @@ function colPaintNow() {
 }
 const colNftObj = n => ({ NFTokenID: n.nft_id, URI: n.uri });
 async function colUri(n) {
-  if (n.uri) return; try { const r = await colRpc('nft_info', { nft_id: n.nft_id }); if (r && r.uri) n.uri = r.uri; } catch { }
+  if (n.uri) return; try { const r = await colClio('nft_info', { nft_id: n.nft_id }); if (r && r.uri) n.uri = r.uri; } catch { }
 }
 function colThumb(src, cb) {
   const im = new Image(); im.onload = () => { try { const s = Math.min(1, 280 / Math.max(im.width, im.height, 1)), cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(im.width * s)); cv.height = Math.max(1, Math.round(im.height * s)); cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); cb(cv.toDataURL('image/jpeg', .8)); } catch { cb(null); } };
@@ -134,7 +166,7 @@ function colItem(v) {
    <div class="grid" style="gap:12px"><div class="glass card"><small class="dim">${esc(cur.name)}</small><h2 style="margin:2px 0 10px">${esc(meta.name || '#' + n.nft_serial)}</h2><small class="dim">Current price</small>
      <div class="bal gt" style="font-size:34px">${best ? esc(best.p.txt) : 'Not listed'}</div>${best && px ? `<div class="dim">≈ ${usd(best.p.xrp * px)}</div>` : ''}
      <div class="wlbtn" style="margin-top:12px">${best && best.x.owner !== S.addr ? '<button class="btn primary" id="ci-buy">Buy now</button>' : ''}<a class="btn ghost sm" href="https://xpmarket.com/nfts/item/${n.nft_id}" target="_blank" rel="noopener noreferrer" style="text-decoration:none">XPMarket ↗</a></div></div>
-    <div class="glass card"><h3>Details</h3>${[['NFT ID', `<span class="mono" style="font-size:11px;word-break:break-all">${n.nft_id}</span>`], ['Owner', `<span class="mono">${short(n.owner, 6)}${n.owner === S.addr ? ' (you)' : ''}</span>`], ['Issuer', `<span class="mono">${short(n.issuer, 6)}</span>`], ['Serial', n.nft_serial], ['Taxon', n.nft_taxon], ['Issuer fee', ((n.transfer_fee || 0) / 1000) + '%'], ['Burnable / Transferable', `${(n.flags & 1) ? 'Yes' : 'No'} / ${(n.flags & 8) ? 'Yes' : 'No'}`], ['URI', `<span class="mono" style="font-size:11px;word-break:break-all">${esc(c.uri || (n.uri ? hexToStr(n.uri) : '—'))}</span>`]].map(([a, b]) => `<div class="wkr"><span>${a}</span><b>${b}</b></div>`).join('')}</div>
+    <div class="glass card"><h3>Details</h3>${[['NFT ID', `<span class="mono" style="font-size:11px;word-break:break-all">${n.nft_id}</span>`], ['Owner', `<span class="mono">${n.owner ? short(n.owner, 6) : 'unknown'}${n.owner === S.addr ? ' (you)' : ''}</span>`], ['Issuer', `<span class="mono">${short(n.issuer, 6)}</span>`], ['Serial', n.nft_serial], ['Taxon', n.nft_taxon], ['Issuer fee', ((n.transfer_fee || 0) / 1000) + '%'], ['Burnable / Transferable', `${(n.flags & 1) ? 'Yes' : 'No'} / ${(n.flags & 8) ? 'Yes' : 'No'}`], ['URI', `<span class="mono" style="font-size:11px;word-break:break-all">${esc(c.uri || (n.uri ? hexToStr(n.uri) : '—'))}</span>`]].map(([a, b]) => `<div class="wkr"><span>${a}</span><b>${b}</b></div>`).join('')}</div>
     ${meta.description ? `<div class="glass card"><h3>Description</h3><p>${esc(meta.description)}</p></div>` : ''}
     ${Array.isArray(meta.attributes) && meta.attributes.length ? `<div class="glass card"><h3>Attributes</h3><div class="attrs">${meta.attributes.map(a => `<div class="stat"><small>${esc(a.trait_type || '')}</small><b>${esc(a.value)}</b></div>`).join('')}</div></div>` : ''}
     <div class="glass card"><h3>Sell offers (${offers.length})</h3>${offers.length ? offers.map(o => `<div class="wkr"><span class="mono">${short(o.owner, 5)}</span><b>${esc(offerPrice(o).txt)}</b></div>`).join('') : '<p class="dim">No open sell offers.</p>'}</div></div></div></div>`;
