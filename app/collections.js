@@ -5,20 +5,32 @@ const colList = () => { cfg.collections = Array.isArray(cfg.collections) ? cfg.c
 const colHexBytes = h => Uint8Array.from(h.match(/../g).map(x => parseInt(x, 16)));
 const idIssuer = id => { try { return xrpl.encodeAccountID(colHexBytes(id.slice(8, 48))); } catch { return null; } };
 const offerPrice = o => typeof o.amount === 'string' ? { xrp: Number(o.amount) / 1e6, txt: fmt(Number(o.amount) / 1e6, 4) + ' XRP' } : { xrp: null, txt: fmt(Number(o.amount.value), 4) + ' ' + (o.amount.currency.length > 3 ? hexToStr(o.amount.currency).replace(/\0/g, '') : o.amount.currency) };
+const COL_NODES = ['https://xrplcluster.com/', 'https://s1.ripple.com:51234/', 'https://s2.ripple.com:51234/', 'https://xrpl.ws/', 'https://s1.ripple.com/', 'https://s2.ripple.com/'];
+const colHost = u => u.replace(/^https?:\/\//, '').replace(/[:/].*$/, '');
 async function colRpc(method, params) {
   if (!netMode) await detectNet();
   if (netMode === 'none') throw new Error('No connection to the XRP Ledger yet. Allow the app to run commands, then press Refresh.');
-  const errs = [];
-  for (const url of NODES) for (const ver of [1, 2]) {
-    try {
-      const body = { method, params: [Object.assign(ver === 1 ? { api_version: 1 } : {}, params)] };
-      const j = netMode === 'fetch' ? await viaFetch(url, body) : await viaCurl(url, body), r = j.result || j;
-      if (r.status === 'error') { errs.push(`${url.replace(/^https?:\/\//, '').replace(/[:/].*$/, '')}: ${r.error_message || r.error}`); continue; }
-      return r;
-    } catch (e) { errs.push(`${url.replace(/^https?:\/\//, '').replace(/[:/].*$/, '')}: ${e.message}`); }
+  const errs = []; let good = ''; try { good = localStorage['gr_clio'] || ''; } catch { }
+  // Clio-only methods (nfts_by_issuer, nft_info) are load-balanced on the public nodes, so a node that says
+  // "Unknown method" now may answer on the next try: go round the list up to 3 times, last good node first.
+  for (let round = 0; round < 3; round++) {
+    const order = COL_NODES.slice().sort((x, y) => (y === good) - (x === good));
+    if (round) order.sort(() => Math.random() - .5);
+    for (const url of order) for (const ver of [1, 2]) {
+      try {
+        const body = { method, params: [Object.assign(ver === 1 ? { api_version: 1 } : {}, params)] };
+        const j = netMode === 'fetch' ? await viaFetch(url, body) : await viaCurl(url, body), r = j.result || j;
+        if (r.status === 'error') { errs.push(`${colHost(url)}: ${r.error_message || r.error}`); if (/actNotFound|objectNotFound|lgrNotFound|invalidParams/.test(r.error || '')) throw Object.assign(new Error(r.error_message || r.error), { final: 1 }); continue; }
+        try { localStorage['gr_clio'] = url; } catch { }
+        return r;
+      } catch (e) { if (e.final) throw e; errs.push(`${colHost(url)}: ${e.message}`); }
+    }
+    await new Promise(r => setTimeout(r, 600));
   }
   throw new Error([...new Set(errs)].slice(0, 4).join(' | '));
 }
+const colCacheGet = iss => { try { return JSON.parse(localStorage['gr_col_' + iss] || 'null'); } catch { return null; } };
+const colCachePut = (iss, list) => { try { localStorage['gr_col_' + iss] = JSON.stringify(list.map(n => ({ nft_id: n.nft_id, owner: n.owner, uri: n.uri, nft_serial: n.nft_serial, nft_taxon: n.nft_taxon, flags: n.flags, transfer_fee: n.transfer_fee, issuer: n.issuer }))); } catch { } };
 async function colLoad(c) {
   if (COL.items[c.issuer] || COL.loading[c.issuer]) return; COL.loading[c.issuer] = true; const out = []; let marker;
   try {
@@ -26,10 +38,11 @@ async function colLoad(c) {
       const r = await colRpc('nfts_by_issuer', Object.assign({ issuer: c.issuer, limit: 100 }, marker ? { marker } : {})); out.push(...(r.nfts || [])); marker = r.marker; if (!marker) break;
     }
     if (!out.length) throw new Error('The ledger returned no NFTs for this issuer');
-    COL.items[c.issuer] = out;
+    COL.items[c.issuer] = out; colCachePut(c.issuer, out); COL.stale = null;
   } catch (e) {
     COL.err = e.message || 'Could not read the collection';
-    if (c.feat) { try { const r = await colRpc('nft_info', { nft_id: c.feat }); if (r && r.nft_id) { COL.items[c.issuer] = [r]; COL.err = 'Only the featured item loaded: ' + COL.err; } } catch { } }
+    const old = colCacheGet(c.issuer); if (old && old.length) { COL.items[c.issuer] = old; COL.stale = c.issuer; }
+    if (!COL.items[c.issuer] && c.feat) { try { const r = await colRpc('nft_info', { nft_id: c.feat }); if (r && r.nft_id) { COL.items[c.issuer] = [r]; COL.err = 'Only the featured item loaded: ' + COL.err; } } catch { } }
     if (!COL.items[c.issuer]) { COL.items[c.issuer] = null; setTimeout(() => { if (COL.items[c.issuer] === null) delete COL.items[c.issuer]; }, 20000); } }
   COL.loading[c.issuer] = false; if (S.route === 'collections' && !COL.item) { COL.sel === c.issuer ? colPaint() : vCollections($('#view')); }
   if (COL.items[c.issuer] && COL.items[c.issuer].length) colOffers(c, COL.items[c.issuer]);
@@ -69,10 +82,10 @@ let colT=0;
 function colPaint() { clearTimeout(colT); colT = setTimeout(colPaintNow, 250); }
 function colPaintNow() {
   const cur = colList().find(c => c.issuer === COL.sel), g = $('#col-grid'); if (!cur || !g) return;
-  const items = COL.items[cur.issuer], st = colStats(cur), sb = $('#col-stats'); if (items && COL.err && /featured/.test(COL.err)) sb.insertAdjacentHTML('afterend', '');
+  const items = COL.items[cur.issuer], st = colStats(cur), sb = $('#col-stats'); if ($('#col-stale')) $('#col-stale').remove(); if (items && COL.stale === cur.issuer) sb.insertAdjacentHTML('afterend', '<p class="dim" id="col-stale" style="font-size:12.5px;margin:6px 4px">Showing the last saved copy of this collection: the XRPL nodes did not answer just now. Press Refresh to try again.</p>');
   sb.innerHTML = [['Items', st.n || '—'], ['Owners', st.holders || '—'], ['Floor', st.floor != null ? fmt(st.floor, 2) + ' XRP' : '—'], ['Listed', st.n ? `${st.listed} / ${st.n}` : '—'], ['Royalty', (cur.fee != null ? cur.fee : '—') + (cur.fee != null ? '%' : '')], ['Market scan', st.n ? Math.round(st.scanned / st.n * 100) + '%' : '—']].map(([a, b]) => `<div class="stat"><small>${a}</small><b>${b}</b></div>`).join('');
   if (COL.loading[cur.issuer]) { g.innerHTML = '<p class="dim">Reading the collection from the ledger…</p>'; return; }
-  if (!items) { g.innerHTML = `<p class="dim">Could not read this collection.<br><span class="mono" style="font-size:11.5px;word-break:break-all">${esc(COL.err || 'no live connection')}</span></p><button class="btn ghost sm" id="col-retry">Try again</button>`; const rb = $('#col-retry'); if (rb) rb.onclick = () => { delete COL.items[cur.issuer]; COL.err = ''; colLoad(cur); colPaint(); }; return; }
+  if (!items) { g.innerHTML = `<div style="grid-column:1/-1;width:100%"><p class="dim">The XRPL nodes did not answer this request (the collection list needs a Clio server).<br><span class="mono" style="font-size:11.5px;word-break:break-all">${esc(COL.err || 'no live connection')}</span></p><button class="btn ghost sm" id="col-retry" style="width:auto;height:auto;border-radius:12px;padding:9px 18px">Try again</button></div>`; const rb = $('#col-retry'); if (rb) rb.onclick = () => { delete COL.items[cur.issuer]; COL.err = ''; colLoad(cur); colPaint(); }; return; }
   let l = items.slice(); const q = COL.q.trim().toLowerCase();
   if (q) l = l.filter(n => String(n.nft_serial).includes(q) || (n.owner || '').toLowerCase().includes(q));
   if (COL.filter === 'listed') l = l.filter(n => bestOffer(n.nft_id)); if (COL.filter === 'mine') l = l.filter(n => n.owner === S.addr);
